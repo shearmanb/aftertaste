@@ -2,5 +2,7 @@
 buildCommand = "npm run build"
 
 [deploy]
-startCommand = "node scripts/migrate.mjs && npm start"
+# Cap the V8 heap: Node sizes it from the host's RAM, not the container
+# limit, so without this GC runs lazily and billed memory balloons.
+startCommand = "export NODE_OPTIONS=--max-old-space-size=256 && node scripts/migrate.mjs && npm start"
 healthcheckPath = "/api/health"

@@ -1,5 +1,11 @@
-import { auth } from "@/lib/auth";
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
+import { authConfig } from "@/lib/auth.config";
+
+// Built from the DB-free config: the proxy only verifies the JWT session
+// cookie, so it must not pull lib/auth.ts (and with it Prisma/pg) into the
+// proxy bundle, which runs on every matched request.
+const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const isLoggedIn = !!req.auth;

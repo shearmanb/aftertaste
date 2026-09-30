@@ -10,6 +10,7 @@ type Producer = {
   beanNotes?: string | null;
   variance?: string | null;
   website?: string | null;
+  shipDays?: number | null;
   _count?: { beans: number };
 };
 
@@ -22,6 +23,9 @@ function ProducerCard({ p, onEdit, onDelete }: { p: Producer; onEdit: (p: Produc
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             {p.quality && (
               <span className="bg-amber-900/40 text-amber-400 text-xs px-2 py-0.5 rounded-full">{p.quality}</span>
+            )}
+            {p.shipDays != null && (
+              <span className="text-stone-600 text-xs">ships in {p.shipDays}d</span>
             )}
             {p._count && (
               <span className="text-stone-600 text-xs">{p._count.beans} bean{p._count.beans !== 1 ? "s" : ""}</span>
@@ -82,6 +86,7 @@ export default function ProducersPage() {
   const [beanNotes, setBeanNotes] = useState("");
   const [variance, setVariance] = useState("");
   const [website, setWebsite] = useState("");
+  const [shipDays, setShipDays] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -92,7 +97,7 @@ export default function ProducersPage() {
   }, []);
 
   function resetForm() {
-    setName(""); setQuality(""); setBeanNotes(""); setVariance(""); setWebsite("");
+    setName(""); setQuality(""); setBeanNotes(""); setVariance(""); setWebsite(""); setShipDays("");
   }
 
   function openEdit(p: Producer) {
@@ -102,6 +107,7 @@ export default function ProducersPage() {
     setBeanNotes(p.beanNotes ?? "");
     setVariance(p.variance ?? "");
     setWebsite(p.website ?? "");
+    setShipDays(p.shipDays != null ? String(p.shipDays) : "");
     setShowForm(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -119,6 +125,7 @@ export default function ProducersPage() {
         beanNotes: beanNotes || undefined,
         variance: variance || undefined,
         website: website || undefined,
+        shipDays: shipDays ? parseInt(shipDays, 10) : null,
       };
 
       if (editingId) {
@@ -195,6 +202,11 @@ export default function ProducersPage() {
           <div>
             <label className="text-stone-500 text-xs mb-1 block">Quality</label>
             <input placeholder="e.g. Excellent, Consistent, Improving..." value={quality} onChange={(e) => setQuality(e.target.value)} className="input-field" />
+          </div>
+
+          <div>
+            <label className="text-stone-500 text-xs mb-1 block">Shipping days (order → doorstep)</label>
+            <input type="number" min="0" step="1" placeholder="e.g. 5" value={shipDays} onChange={(e) => setShipDays(e.target.value)} className="input-field" />
           </div>
 
           <div>

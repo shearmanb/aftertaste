@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+const STATUSES = ["PLANNED", "ORDERED", "IN_HAND"] as const;
+
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     const body = await req.json();
-    const { roastedOn, purchasedOn, openedOn, exhaustedOn, weightG, notes } = body;
+    const { roastedOn, purchasedOn, openedOn, exhaustedOn, weightG, notes, status, orderedOn, expectedArrival, priority } = body;
+    if ("status" in body && !STATUSES.includes(status)) {
+      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    }
     const data: Record<string, unknown> = {};
     if ("roastedOn" in body) data.roastedOn = roastedOn ? new Date(roastedOn) : null;
     if ("purchasedOn" in body) data.purchasedOn = purchasedOn ? new Date(purchasedOn) : null;
@@ -13,6 +18,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if ("exhaustedOn" in body) data.exhaustedOn = exhaustedOn ? new Date(exhaustedOn) : null;
     if ("weightG" in body) data.weightG = typeof weightG === "number" ? weightG : null;
     if ("notes" in body) data.notes = notes || null;
+    if ("status" in body) data.status = status;
+    if ("orderedOn" in body) data.orderedOn = orderedOn ? new Date(orderedOn) : null;
+    if ("expectedArrival" in body) data.expectedArrival = expectedArrival ? new Date(expectedArrival) : null;
+    if ("priority" in body) data.priority = typeof priority === "number" ? priority : null;
     const bag = await prisma.beanBag.update({
       where: { id },
       data,

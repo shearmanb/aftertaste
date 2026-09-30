@@ -89,6 +89,7 @@ export default async function BeanDetailPage({ params }: { params: Promise<{ id:
       <BeanBagManager beanId={bean.id} initialBags={bean.bags.map((bag) => ({
         id: bag.id,
         beanId: bag.beanId,
+        status: bag.status,
         roastedOn: bag.roastedOn?.toISOString() ?? null,
         purchasedOn: bag.purchasedOn?.toISOString() ?? null,
         openedOn: bag.openedOn?.toISOString() ?? null,

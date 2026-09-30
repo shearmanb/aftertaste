@@ -193,7 +193,8 @@ export default function BeansPage() {
         <div>
           <h1 className="text-[30px] font-extrabold leading-none" style={{ letterSpacing: "-0.025em" }}>Beans</h1>
           <p className="font-mono-plex text-[11.5px] mt-2" style={{ color: "var(--text-3)" }}>
-            {beans.length} in library
+            {beans.length} in library ·{" "}
+            <Link href="/beans/schedule" className="at-link">Schedule &amp; buy list →</Link>
           </p>
         </div>
         <button

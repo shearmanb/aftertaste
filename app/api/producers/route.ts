@@ -15,11 +15,12 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const { name, quality, beanNotes, variance, website } = await req.json();
+    const { name, quality, beanNotes, variance, website, shipDays } = await req.json();
     const producer = await prisma.producer.create({
       data: {
         name,
         quality: quality || undefined,
+        shipDays: typeof shipDays === "number" ? shipDays : undefined,
         beanNotes: beanNotes || undefined,
         variance: variance || undefined,
         website: website || undefined,

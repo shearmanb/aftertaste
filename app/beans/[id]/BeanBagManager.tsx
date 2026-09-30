@@ -11,9 +11,12 @@ type BagBrew = {
   overallScore: number | null;
 };
 
+type BagStatus = "PLANNED" | "ORDERED" | "IN_HAND";
+
 type Bag = {
   id: string;
   beanId: string;
+  status: BagStatus;
   roastedOn: string | null;
   purchasedOn: string | null;
   openedOn: string | null;
@@ -119,6 +122,17 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
     setBags((prev) => prev.map((b) => b.id === bag.id ? { ...b, exhaustedOn: today } : b));
   }
 
+  async function addToBuyList() {
+    const res = await fetch("/api/bean-bags", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ beanId, status: "PLANNED" }),
+    });
+    if (!res.ok) { alert("Failed to add to buy list"); return; }
+    const bag = await res.json();
+    setBags((prev) => [{ ...bag, roastedOn: null, openedOn: null, purchasedOn: null, exhaustedOn: null, brewCount: 0, gramsUsed: 0, brews: [] }, ...prev]);
+  }
+
   async function deleteBag(id: string) {
     if (!confirm("Delete this bag? This will not delete associated brews, but they will lose their bag link.")) return;
     const res = await fetch(`/api/bean-bags/${id}`, { method: "DELETE" });
@@ -161,12 +175,17 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
         <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide">
           Bags <span className="text-stone-600 font-normal normal-case">({bags.length})</span>
         </p>
-        <button
-          onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}
-          className="text-amber-500 hover:text-amber-400 text-xs font-medium"
-        >
-          + Add bag
-        </button>
+        <div className="flex gap-3">
+          <button onClick={addToBuyList} className="text-stone-400 hover:text-stone-200 text-xs font-medium">
+            + Buy list
+          </button>
+          <button
+            onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}
+            className="text-amber-500 hover:text-amber-400 text-xs font-medium"
+          >
+            + Add bag
+          </button>
+        </div>
       </div>
 
       {formVisible && (
@@ -186,7 +205,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
               <input type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} className="input-field" />
             </div>
             <div>
-              <label className="text-stone-500 text-xs block mb-1">Exhausted</label>
+              <label className="text-stone-500 text-xs block mb-1">Done</label>
               <input type="date" value={exhaustedOn} onChange={(e) => setExhaustedOn(e.target.value)} className="input-field" />
             </div>
           </div>
@@ -216,6 +235,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
         <div className="space-y-2">
           {bags.map((bag) => {
             const isActive = !bag.exhaustedOn;
+            const statusLabel = bag.exhaustedOn ? "Done" : bag.status === "PLANNED" ? "To buy" : bag.status === "ORDERED" ? "Ordered" : "Active";
             const gramsRemaining = bag.weightG != null ? bag.weightG - bag.gramsUsed : null;
             const isExpanded = expandedBagId === bag.id;
             return (
@@ -225,7 +245,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
                     <div>
                       <div className="flex items-center gap-2">
                         <span className={`text-xs px-1.5 py-0.5 rounded-full ${isActive ? "bg-green-900/40 text-green-400 border border-green-800/40" : "bg-stone-800 text-stone-500"}`}>
-                          {isActive ? "Active" : "Exhausted"}
+                          {statusLabel}
                         </span>
                         <button
                           onClick={() => setExpandedBagId(isExpanded ? null : bag.id)}
@@ -245,9 +265,9 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
                       </div>
                     </div>
                     <div className="flex gap-2 shrink-0">
-                      {isActive && (
+                      {isActive && bag.status === "IN_HAND" && (
                         <button onClick={() => markExhausted(bag)} className="text-stone-600 hover:text-stone-400 text-xs">
-                          Exhausted
+                          Mark done
                         </button>
                       )}
                       <button onClick={() => openEdit(bag)} className="text-stone-600 hover:text-stone-300 text-xs">Edit</button>
@@ -265,7 +285,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
                       <div><span className="text-stone-600">Opened</span> <span className="text-stone-400">{format(new Date(bag.openedOn), "MMM d, yyyy")}</span></div>
                     )}
                     {bag.exhaustedOn && (
-                      <div><span className="text-stone-600">Exhausted</span> <span className="text-stone-400">{format(new Date(bag.exhaustedOn), "MMM d, yyyy")}</span></div>
+                      <div><span className="text-stone-600">Done</span> <span className="text-stone-400">{format(new Date(bag.exhaustedOn), "MMM d, yyyy")}</span></div>
                     )}
                   </div>
                   {bag.notes && <p className="text-stone-600 text-xs mt-2 italic">{bag.notes}</p>}

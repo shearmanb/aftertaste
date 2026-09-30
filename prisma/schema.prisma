@@ -14,6 +14,7 @@ model Producer {
   beanNotes String?
   variance  String?
   website   String?
+  shipDays  Int?
   beans     Bean[]
 }
 
@@ -35,8 +36,18 @@ model Bean {
   outsideCups  OutsideCup[]
 }
 
+enum BagStatus {
+  PLANNED
+  ORDERED
+  IN_HAND
+}
+
 model BeanBag {
-  id          String    @id @default(cuid())
+  id              String    @id @default(cuid())
+  status          BagStatus @default(IN_HAND)
+  orderedOn       DateTime?
+  expectedArrival DateTime?
+  priority        Int?
   bean        Bean      @relation(fields: [beanId], references: [id])
   beanId      String
   roastedOn   DateTime?

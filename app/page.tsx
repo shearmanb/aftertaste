@@ -2,6 +2,8 @@ import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatDistanceToNow } from "date-fns";
+import { getForecast } from "@/lib/forecast-data";
+import { DAY_MS, type Forecast } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,51 @@ async function getRecentBrews() {
   } catch {
     return [];
   }
+}
+
+async function getForecastSafe(): Promise<Forecast | null> {
+  try {
+    return await getForecast();
+  } catch {
+    return null;
+  }
+}
+
+function fmtDay(day: number) {
+  return new Date(day * DAY_MS).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function RunwayCard({ f }: { f: Forecast }) {
+  if (f.bags.length === 0 && f.planned.length === 0) return null;
+  const peakDays = f.peakGapDay != null ? f.peakGapDay - f.today : null;
+  const urgent = f.orderByDay != null && f.orderByDay - f.today <= 2;
+  return (
+    <Link
+      href="/beans/schedule"
+      className="at-card at-press block mt-4 px-[18px] py-[14px]"
+      style={urgent ? { background: "var(--accent-soft)", borderColor: "var(--accent-line)" } : undefined}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="at-eyebrow mb-1">Bean runway</p>
+          <p className="text-[15px] font-bold" style={{ color: "var(--text-1)" }}>
+            {peakDays == null ? `${f.days.length}+ days` : peakDays === 0 ? "No peak coffee today" : `${peakDays} day${peakDays === 1 ? "" : "s"}`}
+            {peakDays !== 0 && <span className="font-medium" style={{ color: "var(--text-3)" }}> of peak coffee</span>}
+          </p>
+        </div>
+        <div className="text-right shrink-0">
+          {f.orderByDay == null ? (
+            <p className="text-[13px] font-semibold" style={{ color: "var(--good)" }}>Covered</p>
+          ) : (
+            <p className="text-[13px] font-semibold" style={{ color: urgent ? "var(--accent-bright)" : "var(--text-2)" }}>
+              {f.orderByDay <= f.today ? "Order now" : `Order by ${fmtDay(f.orderByDay)}`}
+            </p>
+          )}
+          <p className="at-link">Schedule →</p>
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 function formatScore(n: number): string {
@@ -66,15 +113,17 @@ const QA_ICONS: Record<string, string> = {
   stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   compare: "M7 7h12l-3-3M17 17H5l3 3",
   control: "M4 7h16M4 12h10M4 17h16M16 10v4",
+  schedule: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M13 17h3",
 };
 
 export default async function DashboardPage() {
-  const recentBrews = await getRecentBrews();
+  const [recentBrews, forecast] = await Promise.all([getRecentBrews(), getForecastSafe()]);
   const unratedCount = recentBrews.filter((b) => !b.tastingNote).length;
 
   const quickAccess = [
     { href: "/producers", label: "Producers", icon: "producers" },
     { href: "/beans", label: "Beans", icon: "beans" },
+    { href: "/beans/schedule", label: "Schedule", icon: "schedule" },
     { href: "/profiles/water", label: "Water", icon: "water" },
     { href: "/profiles/filter", label: "Filters", icon: "filter" },
     { href: "/profiles/grind", label: "Grind", icon: "grind" },
@@ -115,6 +164,8 @@ export default async function DashboardPage() {
           </p>
         </div>
       )}
+
+      {forecast && <RunwayCard f={forecast} />}
 
       <section>
         <div className="flex items-baseline justify-between mt-[30px] mx-[2px] mb-[13px]">

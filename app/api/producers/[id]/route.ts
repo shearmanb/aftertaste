@@ -4,12 +4,13 @@ import { prisma } from "@/lib/prisma";
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const { name, quality, beanNotes, variance, website } = await req.json();
+    const { name, quality, beanNotes, variance, website, shipDays } = await req.json();
     const producer = await prisma.producer.update({
       where: { id },
       data: {
         name,
         quality: quality || null,
+        shipDays: typeof shipDays === "number" ? shipDays : null,
         beanNotes: beanNotes || null,
         variance: variance || null,
         website: website || null,

@@ -26,15 +26,15 @@ export default function OdeDial({ setting }: { setting: number }) {
       : "";
 
   return (
-    <svg width="120" height="112" viewBox="0 0 120 112" className="mx-auto block">
+    <svg width="120" height="112" viewBox="0 0 120 112" className="mx-auto block shrink-0" role="img" aria-label={`Ode dial at ${setting}`}>
       {/* Track */}
       <path
         d={`M ${sx} ${sy} A ${r} ${r} 0 1 1 ${ex} ${ey}`}
-        fill="none" stroke="#292524" strokeWidth="7" strokeLinecap="round"
+        fill="none" stroke="var(--surface-3)" strokeWidth="7" strokeLinecap="round"
       />
       {/* Active fill */}
       {activeD && (
-        <path d={activeD} fill="none" stroke="#d97706" strokeWidth="7" strokeLinecap="round" />
+        <path d={activeD} fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" />
       )}
       {/* Tick marks */}
       {Array.from({ length: 11 }, (_, i) => {
@@ -47,7 +47,7 @@ export default function OdeDial({ setting }: { setting: number }) {
             y1={cy + (r + 4) * Math.sin(toRad(td))}
             x2={cx + (r + 10) * Math.cos(toRad(td))}
             y2={cy + (r + 10) * Math.sin(toRad(td))}
-            stroke={active ? "#d97706" : "#44403c"}
+            stroke={active ? "var(--accent)" : "var(--hairline-strong)"}
             strokeWidth="2"
           />
         );
@@ -55,15 +55,12 @@ export default function OdeDial({ setting }: { setting: number }) {
       {/* Needle */}
       <line
         x1={cx} y1={cy} x2={nl.x} y2={nl.y}
-        stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round"
+        stroke="var(--accent-bright)" strokeWidth="2.5" strokeLinecap="round"
       />
-      <circle cx={cx} cy={cy} r="4" fill="#1c1917" stroke="#fbbf24" strokeWidth="2" />
+      <circle cx={cx} cy={cy} r="4" fill="var(--surface-1)" stroke="var(--accent-bright)" strokeWidth="2" />
       {/* Setting value */}
-      <text x={cx} y={cy - 10} textAnchor="middle" fill="#e7e5e4" fontSize="20" fontWeight="bold">
+      <text x={cx} y={cy + 32} textAnchor="middle" fill="var(--text-1)" fontSize="20" fontWeight="bold">
         {setting}
-      </text>
-      <text x={cx} y={cy + 16} textAnchor="middle" fill="#78716c" fontSize="9">
-        Ode Gen 2
       </text>
     </svg>
   );

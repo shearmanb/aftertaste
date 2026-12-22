@@ -1,4 +1,7 @@
 import AppShell from "@/components/AppShell";
+import { Empty, PageHeader } from "@/components/ui";
+import { SLIM_BEAN } from "@/lib/brews";
+import { daysSince } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -9,10 +12,10 @@ function avg(arr: number[]) {
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="bg-stone-900 border border-stone-800 rounded-xl p-4 text-center">
-      <p className="text-2xl font-bold text-amber-400">{value}</p>
-      <p className="text-stone-400 text-xs mt-0.5">{label}</p>
-      {sub && <p className="text-stone-600 text-xs mt-0.5">{sub}</p>}
+    <div className="at-card p-4 text-center">
+      <p className="font-mono-plex text-2xl font-semibold text-accent-bright">{value}</p>
+      <p className="text-ink-2 text-xs mt-0.5">{label}</p>
+      {sub && <p className="text-ink-3 text-xs mt-0.5">{sub}</p>}
     </div>
   );
 }
@@ -25,15 +28,15 @@ function HBarChart({ data }: { data: { label: string; value: number; count: numb
       {sorted.map(({ label, value, count }) => (
         <div key={label}>
           <div className="flex justify-between text-xs mb-1">
-            <span className="text-stone-400 capitalize">
+            <span className="text-ink-2 capitalize">
               {label}{" "}
-              <span className="text-stone-600">({count})</span>
+              <span className="text-ink-3">({count})</span>
             </span>
-            <span className="text-stone-300 font-medium">{value.toFixed(1)}</span>
+            <span className="text-ink font-medium">{value.toFixed(1)}</span>
           </div>
-          <div className="h-1.5 bg-stone-800 rounded-full overflow-hidden">
+          <div className="h-1.5 bg-surface-2 rounded-full overflow-hidden">
             <div
-              className="h-full bg-amber-600 rounded-full transition-all"
+              className="h-full bg-accent rounded-full transition-all"
               style={{ width: `${(value / max) * 100}%` }}
             />
           </div>
@@ -46,7 +49,7 @@ function HBarChart({ data }: { data: { label: string; value: number; count: numb
 function LineChart({ scores }: { scores: number[] }) {
   if (scores.length < 2) {
     return (
-      <p className="text-stone-600 text-sm text-center py-6">
+      <p className="text-ink-3 text-sm text-center py-6">
         Log 2+ rated brews to see trend
       </p>
     );
@@ -82,7 +85,7 @@ function LineChart({ scores }: { scores: number[] }) {
             y1={cy(t)}
             x2={W - PR}
             y2={cy(t)}
-            stroke="#292524"
+            stroke="var(--hairline)"
             strokeWidth={1}
           />
           <text
@@ -90,7 +93,7 @@ function LineChart({ scores }: { scores: number[] }) {
             y={cy(t) + 3.5}
             textAnchor="end"
             fontSize={8}
-            fill="#78716c"
+            fill="var(--text-3)"
           >
             {t}
           </text>
@@ -99,12 +102,12 @@ function LineChart({ scores }: { scores: number[] }) {
       <path
         d={pathD}
         fill="none"
-        stroke="#d97706"
+        stroke="var(--accent)"
         strokeWidth={1.5}
         strokeLinejoin="round"
       />
       {scores.map((s, i) => (
-        <circle key={i} cx={cx(i)} cy={cy(s)} r={2.5} fill="#d97706" />
+        <circle key={i} cx={cx(i)} cy={cy(s)} r={2.5} fill="var(--accent)" />
       ))}
     </svg>
   );
@@ -113,7 +116,7 @@ function LineChart({ scores }: { scores: number[] }) {
 function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
   if (data.length === 0) {
     return (
-      <p className="text-stone-600 text-sm text-center py-6">
+      <p className="text-ink-3 text-sm text-center py-6">
         No brews with known roast date
       </p>
     );
@@ -148,7 +151,7 @@ function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
             y1={cy(t)}
             x2={W - PR}
             y2={cy(t)}
-            stroke="#292524"
+            stroke="var(--hairline)"
             strokeWidth={1}
           />
           <text
@@ -156,7 +159,7 @@ function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
             y={cy(t) + 3.5}
             textAnchor="end"
             fontSize={8}
-            fill="#78716c"
+            fill="var(--text-3)"
           >
             {t}
           </text>
@@ -169,7 +172,7 @@ function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
             y1={PT}
             x2={cx(t)}
             y2={H - PB}
-            stroke="#292524"
+            stroke="var(--hairline)"
             strokeWidth={1}
           />
           <text
@@ -177,7 +180,7 @@ function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
             y={H - PB + 10}
             textAnchor="middle"
             fontSize={8}
-            fill="#78716c"
+            fill="var(--text-3)"
           >
             {t}d
           </text>
@@ -189,7 +192,7 @@ function ScatterPlot({ data }: { data: { days: number; score: number }[] }) {
           cx={cx(d.days)}
           cy={cy(d.score)}
           r={3.5}
-          fill="#d97706"
+          fill="var(--accent)"
           fillOpacity={0.75}
         />
       ))}
@@ -201,16 +204,18 @@ export default async function StatsPage() {
   const brews = await prisma.brew.findMany({
     take: 1000,
     orderBy: { brewedAt: "asc" },
-    include: { bean: true, beanBag: true, tastingNote: true, grindProfile: true, waterProfile: true },
+    include: { bean: SLIM_BEAN, beanBag: true, tastingNote: true, grindProfile: true, waterProfile: true },
   });
 
   const outsideCups = await prisma.outsideCup.count();
 
   const rated = brews.filter((b) => b.tastingNote != null);
   const avgScore = rated.length ? avg(rated.map((b) => b.tastingNote!.overallScore)) : null;
-  const wouldAgainCount = rated.filter((b) => b.tastingNote!.wouldBrewAgain).length;
-  const wouldAgainPct = rated.length
-    ? Math.round((wouldAgainCount / rated.length) * 100)
+  // Brews where "brew again?" was left blank don't count either way.
+  const answered = rated.filter((b) => b.tastingNote!.wouldBrewAgain != null);
+  const wouldAgainCount = answered.filter((b) => b.tastingNote!.wouldBrewAgain).length;
+  const wouldAgainPct = answered.length
+    ? Math.round((wouldAgainCount / answered.length) * 100)
     : null;
 
   // Score over time (last 25 rated)
@@ -245,10 +250,7 @@ export default async function StatsPage() {
     .map((b) => {
       const roastedOn = b.beanBag?.roastedOn ?? b.roastedOn;
       if (!roastedOn) return null;
-      const days = Math.round(
-        (new Date(b.brewedAt).getTime() - new Date(roastedOn).getTime()) /
-          86_400_000
-      );
+      const days = daysSince(roastedOn, b.brewedAt);
       return days >= 0 && days <= 60
         ? { days, score: b.tastingNote!.overallScore }
         : null;
@@ -291,19 +293,11 @@ export default async function StatsPage() {
 
   return (
     <AppShell>
-      <div className="pt-2 mb-6">
-        <h1 className="text-xl font-bold text-stone-100">Statistics</h1>
-        <p className="text-stone-500 text-sm mt-1">
-          {brews.length} brews · {rated.length} rated · {outsideCups} outside cups
-        </p>
-      </div>
+      <PageHeader title="Statistics" sub={`${brews.length} brews · ${rated.length} rated · ${outsideCups} café`} />
+      <div className="h-5" />
 
       {rated.length === 0 ? (
-        <div className="text-center py-16 text-stone-600">
-          <p className="text-4xl mb-3">◈</p>
-          <p className="font-medium text-stone-500">No rated brews yet</p>
-          <p className="text-sm mt-1">Rate some brews to see your stats</p>
-        </div>
+        <Empty title="No rated brews yet">Rate a few and your patterns show up here.</Empty>
       ) : (
         <div className="space-y-5">
           {/* Summary */}
@@ -316,13 +310,13 @@ export default async function StatsPage() {
             <StatCard
               label="Would brew again"
               value={wouldAgainPct != null ? `${wouldAgainPct}%` : "—"}
-              sub={`${wouldAgainCount} of ${rated.length}`}
+              sub={`${wouldAgainCount} of ${answered.length}`}
             />
           </div>
 
           {/* Score over time */}
-          <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-            <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+          <div className="at-card p-4">
+            <p className="at-eyebrow mb-3">
               Score over time
             </p>
             <LineChart scores={timelineScores} />
@@ -330,11 +324,11 @@ export default async function StatsPage() {
 
           {/* Days from roast scatter */}
           {scatterData.length > 0 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-1">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-1">
                 Days from roast vs score
               </p>
-              <p className="text-stone-600 text-xs mb-3">
+              <p className="text-ink-3 text-xs mb-3">
                 X = days since roast · Y = overall score
               </p>
               <ScatterPlot data={scatterData} />
@@ -343,8 +337,8 @@ export default async function StatsPage() {
 
           {/* By roast level */}
           {roastData.length > 0 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-3">
                 Score by roast level
               </p>
               <HBarChart data={roastData} />
@@ -353,8 +347,8 @@ export default async function StatsPage() {
 
           {/* By process */}
           {processData.length > 1 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-3">
                 Score by process
               </p>
               <HBarChart data={processData} />
@@ -363,8 +357,8 @@ export default async function StatsPage() {
 
           {/* By grind profile */}
           {grindData.length > 0 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-3">
                 Score by grind profile
               </p>
               <HBarChart data={grindData} />
@@ -373,8 +367,8 @@ export default async function StatsPage() {
 
           {/* By water profile */}
           {waterData.length > 0 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-3">
                 Score by water profile
               </p>
               <HBarChart data={waterData} />
@@ -383,20 +377,20 @@ export default async function StatsPage() {
 
           {/* Top flavor tags */}
           {topTags.length > 0 && (
-            <div className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-              <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide mb-3">
+            <div className="at-card p-4">
+              <p className="at-eyebrow mb-3">
                 Top flavor tags
               </p>
               <div className="space-y-2">
                 {topTags.map(([tag, count]) => (
                   <div key={tag}>
                     <div className="flex justify-between text-xs mb-0.5">
-                      <span className="text-stone-400 capitalize">{tag}</span>
-                      <span className="text-stone-500">{count}</span>
+                      <span className="text-ink-2 capitalize">{tag}</span>
+                      <span className="text-ink-3">{count}</span>
                     </div>
-                    <div className="h-1 bg-stone-800 rounded-full overflow-hidden">
+                    <div className="h-1 bg-surface-2 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-amber-800 rounded-full"
+                        className="h-full bg-accent rounded-full"
                         style={{ width: `${(count / maxTagCount) * 100}%` }}
                       />
                     </div>

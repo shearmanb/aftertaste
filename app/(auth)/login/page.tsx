@@ -3,6 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ErrorNote, Field } from "@/components/ui";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -10,46 +11,29 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
-    const result = await signIn("credentials", {
-      password,
-      redirect: false,
-    });
-    if (result?.ok) {
+    const result = await signIn("credentials", { password, redirect: false }).catch(() => null);
+    if (result?.ok && !result.error) {
       router.push("/");
-    } else {
-      setError("Wrong password");
-      setLoading(false);
+      return;
     }
+    setError(result ? "That password didn't work. After 5 tries, sign-in locks for 15 minutes." : "Couldn't reach the server. Try again.");
+    setLoading(false);
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <h1 className="text-3xl font-bold text-amber-400 mb-2 text-center">Aftertaste</h1>
-        <p className="text-stone-400 text-center mb-8 text-sm">Pour-over coffee tracker</p>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-4 py-3 bg-stone-900 border border-stone-700 rounded-xl text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500 text-lg"
-            autoFocus
-          />
-          {error && <p className="text-red-400 text-sm text-center">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-semibold rounded-xl transition-colors"
-          >
-            {loading ? "..." : "Enter"}
-          </button>
-        </form>
-      </div>
-    </div>
+    <main className="min-h-screen grid place-items-center px-[22px]">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4">
+        <h1 className="text-[34px] font-extrabold tracking-[-0.03em] mb-6">Aftertaste</h1>
+        <Field label="Password">
+          <input type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} className="at-input" />
+        </Field>
+        <ErrorNote>{error}</ErrorNote>
+        <button type="submit" disabled={loading || !password} className="at-cta">{loading ? "Signing in…" : "Sign in"}</button>
+      </form>
+    </main>
   );
 }

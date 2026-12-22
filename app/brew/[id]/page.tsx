@@ -2,18 +2,13 @@ import AppShell from "@/components/AppShell";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
-import BrewAgainButton from "@/components/BrewAgainButton";
-import DeleteBrewButton from "@/components/DeleteBrewButton";
+import { Row } from "@/components/ui";
+import DeleteButton from "@/components/DeleteButton";
+import { SLIM_BEAN } from "@/lib/brews";
+import { dateOnly, daysSince, momentDateTime } from "@/lib/dates";
+import { formatScore, formatStrength } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-function formatScore(n: number): string {
-  if (Number.isInteger(n)) return String(n);
-  const oneDp = Math.round(n * 10) / 10;
-  if (Math.abs(oneDp - n) < 1e-9) return oneDp.toFixed(1);
-  return n.toFixed(2);
-}
 
 function ScoreRing({ score }: { score: number }) {
   const r = 46;
@@ -39,7 +34,7 @@ function ScoreRing({ score }: { score: number }) {
         strokeDashoffset={offset}
         transform="rotate(-90 52 52)"
       />
-      <text x="52" y="52" textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-plex-mono)" fontSize="26" fontWeight="600" fill="var(--accent-bright)">
+      <text x="52" y="49" textAnchor="middle" dominantBaseline="central" fontFamily="var(--font-plex-mono)" fontSize="26" fontWeight="600" fill="var(--accent-bright)">
         {formatScore(score)}
       </text>
       <text x="52" y="72" textAnchor="middle" fontFamily="var(--font-plex-mono)" fontSize="10" fill="var(--text-3)">
@@ -77,15 +72,14 @@ function FlavorBar({ label, value, max = 5, cool = false }: { label: string; val
 }
 
 function StrengthFlavorBar({ value }: { value: number }) {
-  const isNew = Number.isInteger(value);
-  const score = isNew ? Math.max(0, 5 - Math.abs(value) * 0.5) : Math.min(value, 5);
+  const score = Number.isInteger(value) ? 5 - Math.abs(value) * 0.5 : Math.min(value, 5);
   const segs = Math.round(score);
   return (
     <div>
       <div className="flex items-baseline justify-between mb-1.5">
         <span className="text-[12.5px] font-semibold" style={{ color: "var(--text-2)" }}>Strength</span>
         <span className="font-mono-plex text-[11px]" style={{ color: "var(--text-3)" }}>
-          {isNew && value !== 0 ? (value > 0 ? `+${value}` : `${value}`) : `${score % 1 === 0 ? score : score.toFixed(1)}/5`}
+          {formatStrength(value)}
         </span>
       </div>
       <div className="flex gap-1">
@@ -109,7 +103,7 @@ export default async function BrewDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const brew = await prisma.brew.findUnique({
     where: { id },
-    include: { bean: { include: { producer: true } }, beanBag: true, waterProfile: true, filterProfile: true, grindProfile: true, aidenProfile: true, tastingNote: true },
+    include: { bean: SLIM_BEAN, beanBag: true, waterProfile: true, filterProfile: true, grindProfile: true, aidenProfile: true, tastingNote: true },
   });
   if (!brew) notFound();
 
@@ -129,18 +123,12 @@ export default async function BrewDetailPage({ params }: { params: Promise<{ id:
             {brew.bean.producer.name} — {brew.bean.name}
           </h1>
           <p className="font-mono-plex text-[11.5px] mt-1" style={{ color: "var(--text-3)" }}>
-            {format(new Date(brew.brewedAt), "MMM d, yyyy · h:mm a")}
+            {momentDateTime(brew.brewedAt)}
           </p>
         </div>
       </div>
 
       <div className="flex gap-2 mt-4">
-        <Link href={`/brew/new?from=${id}`} className="at-chip">
-          <span className="inline-flex items-center gap-1.5">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 3v18M18 3v8a4 4 0 0 1-4 4H6" /></svg>
-            Branch
-          </span>
-        </Link>
         <Link href={`/brew/${id}/edit`} className="at-chip">
           <span className="inline-flex items-center gap-1.5">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4v16h16v-7" /><path d="M18.5 2.5a2 2 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
@@ -181,42 +169,42 @@ export default async function BrewDetailPage({ params }: { params: Promise<{ id:
               </div>
             </div>
             <div className="grid grid-cols-2 gap-x-[22px] gap-y-4 mt-1">
-              <FlavorBar label="Fruit" value={tn.fruit} />
-              <FlavorBar label="Chocolate" value={tn.chocolate} />
-              <StrengthFlavorBar value={tn.strength} />
-              <FlavorBar label="Sourness" value={tn.sourness} cool />
-              {(tn as any).clarity != null && (
-                <FlavorBar label="Clarity" value={(tn as any).clarity} />
+              {tn.fruit != null && <FlavorBar label="Fruit" value={tn.fruit} />}
+              {tn.chocolate != null && <FlavorBar label="Chocolate" value={tn.chocolate} />}
+              {tn.strength != null && <StrengthFlavorBar value={tn.strength} />}
+              {tn.sourness != null && <FlavorBar label="Sourness" value={tn.sourness} cool />}
+              {tn.clarity != null && (
+                <FlavorBar label="Clarity" value={tn.clarity} />
               )}
-              {(tn as any).body != null && (
-                <FlavorBar label="Body" value={(tn as any).body} />
+              {tn.body != null && (
+                <FlavorBar label="Body" value={tn.body} />
               )}
-              {(tn as any).grindAroma != null && (
-                <FlavorBar label="Grind Aroma" value={(tn as any).grindAroma} />
+              {tn.grindAroma != null && (
+                <FlavorBar label="Grind Aroma" value={tn.grindAroma} />
               )}
             </div>
             {(() => {
-              const confirmed = (tn as any).confirmedTags as string[] | undefined;
-              const missed = (tn as any).missedTags as string[] | undefined;
-              const bonus = (tn as any).bonusTags as string[] | undefined;
+              const confirmed = tn.confirmedTags;
+              const missed = tn.missedTags;
+              const bonus = tn.bonusTags;
               const legacy = tn.flavorTags;
-              const hasNew = (confirmed?.length ?? 0) + (missed?.length ?? 0) + (bonus?.length ?? 0) > 0;
+              const hasNew = (confirmed.length) + (missed.length) + (bonus.length) > 0;
               if (hasNew) {
                 return (
                   <div className="space-y-1.5 mt-5">
-                    {confirmed && confirmed.length > 0 && (
+                    {confirmed.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {confirmed.map((t) => <span key={t} className="at-tag">✓ {t}</span>)}
                       </div>
                     )}
-                    {bonus && bonus.length > 0 && (
+                    {bonus.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {bonus.map((t) => (
                           <span key={t} className="font-mono-plex text-[10.5px] px-[9px] py-[2px] rounded-full" style={{ color: "var(--cool)", background: "oklch(0.74 0.11 240 / 0.14)", border: "1px solid oklch(0.74 0.11 240 / 0.32)" }}>★ {t}</span>
                         ))}
                       </div>
                     )}
-                    {missed && missed.length > 0 && (
+                    {missed.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {missed.map((t) => <span key={t} className="at-tag neutral line-through">✗ {t}</span>)}
                       </div>
@@ -296,34 +284,34 @@ export default async function BrewDetailPage({ params }: { params: Promise<{ id:
               const openedOn = brew.beanBag?.openedOn ?? brew.openedOn;
               return (
                 <>
-                  {roastedOn && <Row k="Roasted" v={format(new Date(roastedOn), "MMM d, yyyy")} />}
-                  {openedOn && <Row k="Bag opened" v={format(new Date(openedOn), "MMM d, yyyy")} />}
+                  {roastedOn && <Row k="Roasted" v={dateOnly(roastedOn)} />}
+                  {openedOn && <Row k="Bag opened" v={dateOnly(openedOn)} />}
                   {roastedOn && (() => {
-                    const days = Math.round((new Date(brew.brewedAt).getTime() - new Date(roastedOn).getTime()) / 86400000);
+                    const days = daysSince(roastedOn, brew.brewedAt);
                     return <Row k="Days from roast" v={`${days} days`} />;
                   })()}
                   {openedOn && brew.bagBrewIndex != null && (() => {
-                    const days = Math.round((new Date(brew.brewedAt).getTime() - new Date(openedOn).getTime()) / 86400000);
+                    const days = daysSince(openedOn, brew.brewedAt);
                     return <Row k="Days since opening" v={`${days} days`} />;
                   })()}
                 </>
               );
             })()}
-            {(brew as any).miscVars?.length > 0 && (
+            {brew.miscVars.length > 0 && (
               <div className="pt-3 border-t mt-2" style={{ borderColor: "var(--hairline)" }}>
                 <p className="at-eyebrow mb-2">Misc</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {((brew as any).miscVars as string[]).map((v) => (
+                  {brew.miscVars.map((v) => (
                     <span key={v} className="at-tag">{v}</span>
                   ))}
                 </div>
               </div>
             )}
-            {(brew as any).brewIssues?.length > 0 && (
+            {brew.brewIssues.length > 0 && (
               <div className="pt-3 border-t mt-2" style={{ borderColor: "var(--hairline)" }}>
                 <p className="at-eyebrow mb-2">Issues</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {((brew as any).brewIssues as string[]).map((issue) => (
+                  {brew.brewIssues.map((issue) => (
                     <span key={issue} className="font-mono-plex text-[10.5px] px-[9px] py-[2px] rounded-full" style={{ color: "oklch(0.78 0.13 25)", background: "oklch(0.55 0.18 25 / 0.14)", border: "1px solid oklch(0.55 0.18 25 / 0.32)" }}>{issue}</span>
                   ))}
                 </div>
@@ -332,18 +320,9 @@ export default async function BrewDetailPage({ params }: { params: Promise<{ id:
           </div>
         </div>
 
-        <BrewAgainButton brewId={id} />
-        <DeleteBrewButton brewId={id} />
+        <Link href={`/brew/new?from=${id}`} className="at-cta block text-center">Brew again</Link>
+        <DeleteButton url={`/api/brews/${id}`} noun="brew" next="/brews" />
       </div>
     </AppShell>
-  );
-}
-
-function Row({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
-  return (
-    <div className="at-row">
-      <span className="k">{k}</span>
-      <span className="v" style={accent ? { color: "var(--accent-bright)" } : undefined}>{v}</span>
-    </div>
   );
 }

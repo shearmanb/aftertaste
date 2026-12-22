@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { dateOnly, momentDate, today } from "@/lib/dates";
 import Link from "next/link";
 
 type BagBrew = {
@@ -112,14 +112,14 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
   }
 
   async function markExhausted(bag: Bag) {
-    const today = new Date().toISOString().split("T")[0];
+    const doneOn = today();
     const res = await fetch(`/api/bean-bags/${bag.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ exhaustedOn: today }),
+      body: JSON.stringify({ exhaustedOn: doneOn }),
     });
     if (!res.ok) { alert("Failed to update"); return; }
-    setBags((prev) => prev.map((b) => b.id === bag.id ? { ...b, exhaustedOn: today } : b));
+    setBags((prev) => prev.map((b) => b.id === bag.id ? { ...b, exhaustedOn: doneOn } : b));
   }
 
   async function addToBuyList() {
@@ -159,7 +159,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
         body: JSON.stringify({ orderedBrewIds: reindexed.map((b) => b.id) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    } catch (err) {
+    } catch {
       setBags((prev) => prev.map((b) => b.id === bagId ? { ...b, brews: bag.brews } : b));
       alert("Reorder failed — changes reverted");
     } finally {
@@ -172,16 +172,16 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide">
-          Bags <span className="text-stone-600 font-normal normal-case">({bags.length})</span>
+        <p className="at-eyebrow">
+          Bags <span className="text-ink-3 font-normal normal-case">({bags.length})</span>
         </p>
         <div className="flex gap-3">
-          <button onClick={addToBuyList} className="text-stone-400 hover:text-stone-200 text-xs font-medium">
+          <button onClick={addToBuyList} className="text-ink-2 hover:text-ink text-xs font-medium">
             + Buy list
           </button>
           <button
             onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}
-            className="text-amber-500 hover:text-amber-400 text-xs font-medium"
+            className="text-accent-bright hover:text-accent-bright text-xs font-medium"
           >
             + Add bag
           </button>
@@ -189,38 +189,38 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
       </div>
 
       {formVisible && (
-        <div className="bg-stone-900 border border-stone-800 rounded-xl p-4 mb-3 space-y-3">
-          <p className="text-stone-300 text-xs font-semibold">{editingId ? "Edit Bag" : "New Bag"}</p>
+        <div className="at-card p-4 mb-3 space-y-3">
+          <p className="text-ink text-xs font-semibold">{editingId ? "Edit Bag" : "New Bag"}</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-stone-500 text-xs block mb-1">Roasted on</label>
-              <input type="date" value={roastedOn} onChange={(e) => setRoastedOn(e.target.value)} className="input-field" />
+              <label className="at-field-label">Roasted on</label>
+              <input type="date" value={roastedOn} onChange={(e) => setRoastedOn(e.target.value)} className="at-input" />
             </div>
             <div>
-              <label className="text-stone-500 text-xs block mb-1">Purchased</label>
-              <input type="date" value={purchasedOn} onChange={(e) => setPurchasedOn(e.target.value)} className="input-field" />
+              <label className="at-field-label">Purchased</label>
+              <input type="date" value={purchasedOn} onChange={(e) => setPurchasedOn(e.target.value)} className="at-input" />
             </div>
             <div>
-              <label className="text-stone-500 text-xs block mb-1">Opened</label>
-              <input type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} className="input-field" />
+              <label className="at-field-label">Opened</label>
+              <input type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} className="at-input" />
             </div>
             <div>
-              <label className="text-stone-500 text-xs block mb-1">Done</label>
-              <input type="date" value={exhaustedOn} onChange={(e) => setExhaustedOn(e.target.value)} className="input-field" />
+              <label className="at-field-label">Done</label>
+              <input type="date" value={exhaustedOn} onChange={(e) => setExhaustedOn(e.target.value)} className="at-input" />
             </div>
           </div>
           <div>
-            <label className="text-stone-500 text-xs block mb-1">Bag size (g, optional)</label>
-            <input type="number" min="0" step="1" value={weightG} onChange={(e) => setWeightG(e.target.value)} placeholder="e.g. 250" className="input-field" />
+            <label className="at-field-label">Bag size (g, optional)</label>
+            <input type="number" min="0" step="1" value={weightG} onChange={(e) => setWeightG(e.target.value)} placeholder="e.g. 250" className="at-input" />
           </div>
           <div>
-            <label className="text-stone-500 text-xs block mb-1">Notes (storage, anything unique)</label>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="input-field" />
+            <label className="at-field-label">Notes (storage, anything unique)</label>
+            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className="at-input" />
           </div>
           <div className="flex gap-2">
-            <button onClick={closeForm} className="flex-1 py-2 bg-stone-800 text-stone-400 rounded-lg text-sm">Cancel</button>
+            <button onClick={closeForm} className="at-btn-sm flex-1">Cancel</button>
             <button onClick={save} disabled={saving}
-              className="flex-1 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-semibold rounded-lg text-sm transition-colors">
+              className="at-btn-sm primary flex-1">
               {saving ? "Saving…" : editingId ? "Update" : "Save"}
             </button>
           </div>
@@ -228,7 +228,7 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
       )}
 
       {bags.length === 0 && !formVisible ? (
-        <div className="text-center py-6 text-stone-600 text-xs">
+        <div className="text-center py-6 text-ink-3 text-xs">
           No bags recorded — add one to start tracking freshness.
         </div>
       ) : (
@@ -239,86 +239,86 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
             const gramsRemaining = bag.weightG != null ? bag.weightG - bag.gramsUsed : null;
             const isExpanded = expandedBagId === bag.id;
             return (
-              <div key={bag.id} className={`bg-stone-900 border rounded-xl overflow-hidden ${isActive ? "border-stone-700" : "border-stone-800 opacity-70"}`}>
+              <div key={bag.id} className={`at-card overflow-hidden ${isActive ? "" : "opacity-60"}`}>
                 <div className="p-4">
-                  <div className="flex items-start justify-between gap-2 mb-2">
+                  <div className="mb-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${isActive ? "bg-green-900/40 text-green-400 border border-green-800/40" : "bg-stone-800 text-stone-500"}`}>
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full ${isActive ? "bg-good/15 text-good border border-good/30" : "bg-surface-2 text-ink-3"}`}>
                           {statusLabel}
                         </span>
                         <button
                           onClick={() => setExpandedBagId(isExpanded ? null : bag.id)}
-                          className="text-stone-500 hover:text-stone-300 text-xs flex items-center gap-1"
+                          className="text-ink-3 hover:text-ink text-xs flex items-center gap-1"
                         >
                           {bag.brewCount} brew{bag.brewCount !== 1 ? "s" : ""}
                           {bag.brewCount > 0 && (
-                            <span className="text-stone-600">{isExpanded ? "▲" : "▼"}</span>
+                            <span className="text-ink-3">{isExpanded ? "▲" : "▼"}</span>
                           )}
                         </button>
                         {bag.weightG != null && (
-                          <span className="text-stone-600 text-xs">
+                          <span className="text-ink-3 text-xs">
                             {bag.gramsUsed.toFixed(0)}g used
                             {gramsRemaining != null && isActive && ` · ~${Math.max(0, gramsRemaining).toFixed(0)}g left`}
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex gap-5 mt-3">
                       {isActive && bag.status === "IN_HAND" && (
-                        <button onClick={() => markExhausted(bag)} className="text-stone-600 hover:text-stone-400 text-xs">
+                        <button onClick={() => markExhausted(bag)} className="at-link">
                           Mark done
                         </button>
                       )}
-                      <button onClick={() => openEdit(bag)} className="text-stone-600 hover:text-stone-300 text-xs">Edit</button>
-                      <button onClick={() => deleteBag(bag.id)} className="text-stone-600 hover:text-red-400 text-xs">Delete</button>
+                      <button onClick={() => openEdit(bag)} className="at-link">Edit</button>
+                      <button onClick={() => deleteBag(bag.id)} className="at-link !text-ink-3">Delete</button>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     {bag.roastedOn && (
-                      <div><span className="text-stone-600">Roasted</span> <span className="text-stone-400">{format(new Date(bag.roastedOn), "MMM d, yyyy")}</span></div>
+                      <div><span className="text-ink-3">Roasted</span> <span className="text-ink-2">{dateOnly(bag.roastedOn)}</span></div>
                     )}
                     {bag.purchasedOn && (
-                      <div><span className="text-stone-600">Purchased</span> <span className="text-stone-400">{format(new Date(bag.purchasedOn), "MMM d, yyyy")}</span></div>
+                      <div><span className="text-ink-3">Purchased</span> <span className="text-ink-2">{dateOnly(bag.purchasedOn)}</span></div>
                     )}
                     {bag.openedOn && (
-                      <div><span className="text-stone-600">Opened</span> <span className="text-stone-400">{format(new Date(bag.openedOn), "MMM d, yyyy")}</span></div>
+                      <div><span className="text-ink-3">Opened</span> <span className="text-ink-2">{dateOnly(bag.openedOn)}</span></div>
                     )}
                     {bag.exhaustedOn && (
-                      <div><span className="text-stone-600">Done</span> <span className="text-stone-400">{format(new Date(bag.exhaustedOn), "MMM d, yyyy")}</span></div>
+                      <div><span className="text-ink-3">Done</span> <span className="text-ink-2">{dateOnly(bag.exhaustedOn)}</span></div>
                     )}
                   </div>
-                  {bag.notes && <p className="text-stone-600 text-xs mt-2 italic">{bag.notes}</p>}
+                  {bag.notes && <p className="text-ink-3 text-xs mt-2 italic">{bag.notes}</p>}
                 </div>
 
                 {isExpanded && bag.brews.length > 0 && (
-                  <div className="border-t border-stone-800">
+                  <div className="border-t border-line">
                     {bag.brews.map((brew, idx) => (
-                      <div key={brew.id} className="flex items-center gap-2 px-4 py-2.5 border-b border-stone-800/60 last:border-b-0 hover:bg-stone-800/30 transition-colors group">
-                        <span className="bg-amber-900/40 text-amber-500 text-[10px] px-1.5 py-0.5 rounded-full border border-amber-800/40 shrink-0 w-7 text-center">
+                      <div key={brew.id} className="flex items-center gap-2 px-4 py-2.5 border-b border-line last:border-b-0 hover:bg-surface-2 transition-colors group">
+                        <span className="bg-accent-soft text-accent-bright text-[10px] px-1.5 py-0.5 rounded-full border border-accent-line shrink-0 w-7 text-center">
                           #{brew.bagBrewIndex ?? idx + 1}
                         </span>
                         <Link href={`/brew/${brew.id}`} className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-stone-300 text-xs">{format(new Date(brew.brewedAt), "MMM d, yyyy")}</span>
+                            <span className="text-ink text-xs">{momentDate(brew.brewedAt)}</span>
                             {brew.overallScore != null ? (
-                              <span className="text-amber-400 text-xs font-medium shrink-0">{brew.overallScore}/10</span>
+                              <span className="text-accent-bright text-xs font-medium shrink-0">{brew.overallScore}/10</span>
                             ) : (
-                              <span className="text-stone-600 text-xs shrink-0">unrated</span>
+                              <span className="text-ink-3 text-xs shrink-0">unrated</span>
                             )}
                           </div>
                         </Link>
-                        <div className="flex gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-1 shrink-0">
                           <button
                             disabled={idx === 0 || reordering === bag.id}
                             onClick={() => moveBrew(bag.id, idx, "up")}
-                            className="text-stone-500 hover:text-stone-200 disabled:opacity-20 disabled:cursor-not-allowed text-xs px-1 py-0.5 rounded"
+                            className="text-ink-3 hover:text-ink disabled:opacity-20 disabled:cursor-not-allowed text-xs px-1 py-0.5 rounded"
                             title="Move earlier"
                           >↑</button>
                           <button
                             disabled={idx === bag.brews.length - 1 || reordering === bag.id}
                             onClick={() => moveBrew(bag.id, idx, "down")}
-                            className="text-stone-500 hover:text-stone-200 disabled:opacity-20 disabled:cursor-not-allowed text-xs px-1 py-0.5 rounded"
+                            className="text-ink-3 hover:text-ink disabled:opacity-20 disabled:cursor-not-allowed text-xs px-1 py-0.5 rounded"
                             title="Move later"
                           >↓</button>
                         </div>

@@ -134,10 +134,10 @@ model TastingNote {
   brew            Brew     @relation(fields: [brewId], references: [id], onDelete: Cascade)
   brewId          String   @unique
   overallScore    Float
-  fruit           Float
-  strength        Float
-  chocolate       Float
-  sourness        Float
+  fruit           Float?
+  strength        Float?
+  chocolate       Float?
+  sourness        Float?
   clarity         Float?
   body            Float?
   grindAroma      Float?
@@ -150,7 +150,7 @@ model TastingNote {
   bestPart        String?
   worstPart       String?
   changesToMake   String?
-  wouldBrewAgain  Boolean  @default(true)
+  wouldBrewAgain  Boolean?
   createdAt       DateTime @default(now())
 }
 

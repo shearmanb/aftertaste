@@ -1,110 +1,80 @@
 "use client";
 
 import { useState } from "react";
-import { createProducer, createBean } from "@/app/brew/actions";
+import { ErrorNote, Field, FormButtons } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
 import type { Bean, Producer } from "@/lib/types";
 
-export default function AddBeanForm({
-  initialProducers,
-  roastLevels,
-  processes,
-  onCreated,
-  onCancel,
-}: {
-  initialProducers: Producer[];
+/** Quick add from the brew form. The Beans screen has the full version. */
+export default function AddBeanForm({ producers, roastLevels, processes, onSaved, onCancel }: {
+  producers: Producer[];
   roastLevels: string[];
   processes: string[];
-  onCreated: (bean: Bean) => void;
+  onSaved: (bean: Bean) => void;
   onCancel: () => void;
 }) {
-  const [producers, setProducers] = useState<Producer[]>(initialProducers);
   const [producerId, setProducerId] = useState("");
   const [producerName, setProducerName] = useState("");
-  const [beanName, setBeanName] = useState("");
+  const [name, setName] = useState("");
   const [roastLevel, setRoastLevel] = useState(roastLevels[0] ?? "");
   const [region, setRegion] = useState("");
   const [process, setProcess] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  async function handleSubmit() {
-    if (!beanName.trim() || !roastLevel) return;
-    if (!producerId && !producerName.trim()) return;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
     setSaving(true);
+    setError("");
     try {
-      let resolvedProducerId = producerId;
-      if (!resolvedProducerId) {
-        const newProd = await createProducer({ name: producerName.trim() });
-        setProducers((p) => [...p, newProd]);
-        resolvedProducerId = newProd.id;
+      let producer = producerId;
+      if (!producer) {
+        producer = (await api.post<Producer>("/api/producers", { name: producerName.trim() })).id;
+        setProducerId(producer); // a retry shouldn't create the producer twice
       }
-      const bean = await createBean({
-        producerId: resolvedProducerId,
-        name: beanName.trim(),
-        roastLevel,
-        region: region.trim() || undefined,
-        process: process || undefined,
-      });
-      onCreated(bean);
+      onSaved(await api.post<Bean>("/api/beans", {
+        producerId: producer, name: name.trim(), roastLevel, region: region.trim(), process,
+      }));
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to save");
-    } finally {
+      setError(errorMessage(err));
       setSaving(false);
     }
   }
 
   return (
-    <div className="bg-stone-900 border border-stone-800 rounded-xl p-4 mb-4 space-y-3">
-      <p className="text-stone-400 text-xs font-semibold uppercase tracking-wide">Quick add bean</p>
-
-      <div>
-        <label className="text-stone-500 text-xs block mb-1">Producer</label>
-        <select value={producerId} onChange={(e) => { setProducerId(e.target.value); setProducerName(""); }}
-          className="input-field">
-          <option value="">+ New producer…</option>
+    <form onSubmit={save} className="space-y-4">
+      <Field label="Producer">
+        <select value={producerId} onChange={(e) => setProducerId(e.target.value)} className="at-input">
+          <option value="">New producer…</option>
           {producers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        {!producerId && (
-          <input type="text" placeholder="Producer name" value={producerName}
-            onChange={(e) => setProducerName(e.target.value)}
-            className="input-field mt-2" />
-        )}
+      </Field>
+      {!producerId && (
+        <Field label="Producer name">
+          <input value={producerName} onChange={(e) => setProducerName(e.target.value)} className="at-input" />
+        </Field>
+      )}
+      <Field label="Bean or blend">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Yirgacheffe Natural" className="at-input" />
+      </Field>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Field label="Roast">
+          <select value={roastLevel} onChange={(e) => setRoastLevel(e.target.value)} className="at-input">
+            {roastLevels.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </Field>
+        <Field label="Process">
+          <select value={process} onChange={(e) => setProcess(e.target.value)} className="at-input">
+            <option value="">—</option>
+            {processes.map((p) => <option key={p}>{p}</option>)}
+          </select>
+        </Field>
       </div>
-
-      <div>
-        <label className="text-stone-500 text-xs block mb-1">Name / blend</label>
-        <input type="text" placeholder="e.g. Yirgacheffe Natural" value={beanName}
-          onChange={(e) => setBeanName(e.target.value)} className="input-field" />
-      </div>
-
-      <div>
-        <label className="text-stone-500 text-xs block mb-1">Roast level</label>
-        <select value={roastLevel} onChange={(e) => setRoastLevel(e.target.value)} className="input-field">
-          {roastLevels.map((r) => <option key={r} value={r}>{r}</option>)}
-        </select>
-      </div>
-
-      <div>
-        <label className="text-stone-500 text-xs block mb-1">Region <span className="text-stone-700">(optional)</span></label>
-        <input type="text" placeholder="e.g. Yirgacheffe" value={region}
-          onChange={(e) => setRegion(e.target.value)} className="input-field" />
-      </div>
-
-      <div>
-        <label className="text-stone-500 text-xs block mb-1">Process <span className="text-stone-700">(optional)</span></label>
-        <select value={process} onChange={(e) => setProcess(e.target.value)} className="input-field">
-          <option value="">—</option>
-          {processes.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
-      </div>
-
-      <div className="flex gap-2">
-        <button onClick={onCancel} className="flex-1 py-2.5 bg-stone-800 text-stone-400 rounded-xl text-sm">Cancel</button>
-        <button onClick={handleSubmit}
-          disabled={saving || !beanName.trim() || !roastLevel || (!producerId && !producerName.trim())}
-          className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold rounded-xl transition-colors text-sm">
-          {saving ? "Saving…" : "Add & select →"}
-        </button>
-      </div>
-    </div>
+      <Field label="Region" hint="optional">
+        <input value={region} onChange={(e) => setRegion(e.target.value)} className="at-input" />
+      </Field>
+      <ErrorNote>{error}</ErrorNote>
+      <FormButtons onCancel={onCancel} saving={saving} disabled={!name.trim() || !roastLevel || (!producerId && !producerName.trim())} />
+    </form>
   );
 }

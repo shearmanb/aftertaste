@@ -33,6 +33,25 @@
 
   --background: var(--bg);
   --foreground: var(--text-1);
+  --danger: oklch(0.780 0.130 25);
+}
+
+/* Tailwind names for the tokens above: text-ink-2, border-line, bg-accent-soft… */
+@theme inline {
+  --color-ink: var(--text-1);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-bright: var(--accent-bright);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--hairline);
+  --color-line-strong: var(--hairline-strong);
+  --color-good: var(--good);
+  --color-cool: var(--cool);
+  --color-danger: var(--danger);
 }
 
 html, body { height: 100%; }
@@ -253,9 +272,23 @@ body {
   .at-press:active, .at-add-btn:active { transform: none; }
 }
 
-.input-field {
-  @apply w-full bg-stone-800 border border-stone-700 rounded-lg px-3 py-2 text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500 text-sm;
+.at-range { width: 100%; height: 28px; accent-color: var(--accent); }
+.at-range.unset { opacity: 0.35; }
+
+select.at-input { color-scheme: dark; }
+input[type="date"].at-input, input[type="datetime-local"].at-input { color-scheme: dark; min-width: 0; }
+
+.at-btn-sm {
+  padding: 10px 16px; border-radius: var(--radius-sm);
+  font-size: 13.5px; font-weight: 600;
+  color: var(--text-1); background: oklch(1 0 0 / 0.04);
+  border: 1px solid var(--hairline-strong);
 }
+.at-btn-sm.primary { background: var(--accent-bright); color: oklch(0.16 0.02 58); border-color: transparent; }
+.at-btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.at-skeleton { background: var(--surface-2); border-radius: 8px; animation: at-pulse 1.6s ease-in-out infinite; }
+@keyframes at-pulse { 50% { opacity: 0.45; } }
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);

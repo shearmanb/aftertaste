@@ -3,7 +3,11 @@
 import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
+import { ErrorNote } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { momentDayTime } from "@/lib/dates";
+import { formatScore, scoreColor } from "@/lib/format";
 import { usePathname } from "next/navigation";
 
 type Brew = {
@@ -16,31 +20,19 @@ type Brew = {
   tastingNote?: {
     overallScore: number;
     flavorTags: string[];
-    wouldBrewAgain: boolean;
+    wouldBrewAgain: boolean | null;
   } | null;
 };
-
-function formatScore(n: number): string {
-  if (Number.isInteger(n)) return String(n);
-  const oneDp = Math.round(n * 10) / 10;
-  if (Math.abs(oneDp - n) < 1e-9) return oneDp.toFixed(1);
-  return n.toFixed(2);
-}
-
-function scoreColor(score: number): string {
-  if (score >= 8) return "var(--accent-bright)";
-  if (score >= 7) return "var(--text-1)";
-  return "var(--text-2)";
-}
 
 export default function BrewsPage() {
   const [brews, setBrews] = useState<Brew[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [unratedOnly, setUnratedOnly] = useState(false);
   const path = usePathname();
 
   useEffect(() => {
-    fetch("/api/brews?limit=500").then((r) => r.ok ? r.json() : []).then((data) => { setBrews(data); setLoading(false); }).catch(() => setLoading(false));
+    api.get<Brew[]>("/api/brews?limit=500").then(setBrews).catch((err) => setError(errorMessage(err))).finally(() => setLoading(false));
   }, []);
 
   const filtered = unratedOnly ? brews.filter((b) => !b.tastingNote) : brews;
@@ -49,10 +41,11 @@ export default function BrewsPage() {
     if (!confirm("Delete this brew? This cannot be undone.")) return;
     const snapshot = brews;
     setBrews((prev) => prev.filter((b) => b.id !== id));
-    const res = await fetch(`/api/brews/${id}`, { method: "DELETE" });
-    if (!res.ok) {
+    try {
+      await api.delete(`/api/brews/${id}`);
+    } catch (err) {
       setBrews(snapshot);
-      alert("Failed to delete brew. Please try again.");
+      alert(errorMessage(err));
     }
   }
 
@@ -78,7 +71,7 @@ export default function BrewsPage() {
         </button>
       </div>
 
-      {loading ? (
+      {error ? <div className="mt-5"><ErrorNote>{error}</ErrorNote></div> : loading ? (
         <div className="text-center py-16 font-mono-plex text-sm" style={{ color: "var(--text-3)" }}>Loading…</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16" style={{ color: "var(--text-3)" }}>
@@ -112,7 +105,7 @@ export default function BrewsPage() {
                     </div>
                     <div className="flex items-center gap-[9px] flex-wrap">
                       <span className="font-mono-plex text-[11.5px]" style={{ color: "var(--text-3)", letterSpacing: "0.02em" }}>
-                        {format(new Date(brew.brewedAt), "MMM d · h:mm a")}
+                        {momentDayTime(brew.brewedAt)}
                       </span>
                       <span className="font-mono-plex text-[11px]" style={{ color: "var(--text-3)" }}>
                         · {formatDistanceToNow(new Date(brew.brewedAt), { addSuffix: true })}

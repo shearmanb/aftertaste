@@ -19,3 +19,10 @@ Railway deploys from the **real GitHub repo** (`shearmanb/aftertaste`), NOT from
 ## Before declaring a task done:
 - Confirm the build succeeded by checking that Railway's active deployment hash changed, OR check build logs if the user reports something isn't working
 - Never assume `git push origin` is sufficient — always push to GitHub explicitly
+
+# Conventions
+
+- Client saves go through `lib/api.ts`, brew writes through `lib/brews.ts`, dates through `lib/dates.ts`.
+- Use the design tokens (`text-ink-2`, `border-line`, `at-card`…), not raw Tailwind palette colors.
+- A blank field is saved as `null`. Never save a slider's resting position as an answer.
+- Run `npm run check` before pushing.

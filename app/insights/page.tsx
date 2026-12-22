@@ -2,6 +2,7 @@
 
 import AppShell from "@/components/AppShell";
 import { useState } from "react";
+import { api, errorMessage } from "@/lib/api";
 
 export default function InsightsPage() {
   const [insights, setInsights] = useState<string | null>(null);
@@ -13,12 +14,10 @@ export default function InsightsPage() {
     setError("");
     setInsights(null);
     try {
-      const res = await fetch("/api/insights", { method: "POST" });
-      if (!res.ok) throw new Error("Analysis failed");
-      const data = await res.json();
-      setInsights(data.insights);
-    } catch {
-      setError("Could not generate insights. Check your Anthropic API key.");
+      const { insights } = await api.post<{ insights: string }>("/api/insights", {});
+      setInsights(insights);
+    } catch (err) {
+      setError(errorMessage(err));
     }
     setLoading(false);
   }

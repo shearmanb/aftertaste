@@ -1,203 +1,120 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import AppShell from "@/components/AppShell";
-import { useEffect, useState } from "react";
+import { ErrorNote, PageHeader } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
 
 type Option = { id: string; category: string; value: string };
 
 const CATEGORIES = [
   { key: "process", label: "Process", hint: "e.g. Washed, Natural, Honey" },
-  { key: "roastLevel", label: "Roast Level", hint: "e.g. light, medium-light, dark" },
-  { key: "beanTastingNote", label: "Bag Tasting Notes", hint: "e.g. blueberry, jasmine, caramel" },
-  { key: "flavorTag", label: "Flavor Tags (Tasting)", hint: "e.g. berry, citrus, roasty" },
-  { key: "brewIssue", label: "Brew Issues", hint: "e.g. channeling, wrong dose, stale beans" },
-  { key: "miscVar", label: "Misc Variables", hint: "e.g. pre-infusion, bypass water" },
+  { key: "roastLevel", label: "Roast level", hint: "e.g. light, medium-light, dark" },
+  { key: "beanTastingNote", label: "Bag tasting notes", hint: "e.g. blueberry, jasmine, caramel" },
+  { key: "flavorTag", label: "Flavor tags", hint: "e.g. berry, citrus, roasty" },
+  { key: "brewIssue", label: "Brew problems", hint: "e.g. channeling, stale beans" },
+  { key: "miscVar", label: "Variables", hint: "e.g. pre-infusion, bypass water" },
+  { key: "outsideCupMethod", label: "Café drinks", hint: "e.g. Cortado, Pour Over" },
 ];
 
-const LOCKED_MISC_VARS = ["used lid"];
+const byValue = (a: Option, b: Option) => a.value.localeCompare(b.value);
 
 export default function AdminPage() {
-  const [options, setOptions] = useState<Record<string, Option[]>>({});
+  const [options, setOptions] = useState<Option[]>([]);
   const [inputs, setInputs] = useState<Record<string, string>>({});
-  const [adding, setAdding] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState(true);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingValue, setEditingValue] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Option | null>(null);
+  const [error, setError] = useState("");
+  const [restored, setRestored] = useState("");
+  const [restoring, setRestoring] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    fetch("/api/options")
-      .then((r) => r.json())
-      .then((data) => {
-        if (!Array.isArray(data)) return;
-        const grouped: Record<string, Option[]> = {};
-        for (const opt of data as Option[]) {
-          if (!grouped[opt.category]) grouped[opt.category] = [];
-          grouped[opt.category].push(opt);
-        }
-        setOptions(grouped);
-        setLoading(false);
-      });
+    api.get<Option[]>("/api/options").then(setOptions).catch((err) => setError(errorMessage(err)));
   }, []);
 
-  async function add(category: string) {
+  async function run(action: () => Promise<void>) {
+    setError("");
+    try { await action(); } catch (err) { setError(errorMessage(err)); }
+  }
+
+  const add = (category: string) => run(async () => {
     const value = inputs[category]?.trim();
     if (!value) return;
-    setAdding((p) => ({ ...p, [category]: true }));
-    const res = await fetch("/api/options", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category, value }),
+    const opt = await api.post<Option>("/api/options", { category, value });
+    setOptions((prev) => [...prev, opt].sort(byValue));
+    setInputs((p) => ({ ...p, [category]: "" }));
+  });
+
+  const rename = () => run(async () => {
+    if (!editing?.value.trim()) return;
+    const updated = await api.patch<Option>(`/api/options/${editing.id}`, { value: editing.value.trim() });
+    setOptions((prev) => prev.map((o) => (o.id === updated.id ? updated : o)).sort(byValue));
+    setEditing(null);
+  });
+
+  const remove = (id: string) => run(async () => {
+    await api.delete(`/api/options/${id}`);
+    setOptions((prev) => prev.filter((o) => o.id !== id));
+  });
+
+  async function restore(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked || !confirm(`Restore from ${picked.name}? This adds anything missing. Nothing already in the app changes.`)) return;
+    setRestored("");
+    setRestoring(true);
+    await run(async () => {
+      const backup = await picked.text().then(JSON.parse).catch(() => { throw new Error("That file isn't a backup."); });
+      const { added } = await api.post<{ added: Record<string, number> }>("/api/import", backup);
+      const total = Object.values(added).reduce((a, b) => a + b, 0);
+      setRestored(total ? `Restored ${total} missing records, including ${added.brew} brews.` : "Everything in that backup is already here.");
+      setOptions(await api.get<Option[]>("/api/options"));
     });
-    if (res.ok) {
-      const opt: Option = await res.json();
-      setOptions((p) => ({
-        ...p,
-        [category]: [...(p[category] ?? []), opt].sort((a, b) => a.value.localeCompare(b.value)),
-      }));
-      setInputs((p) => ({ ...p, [category]: "" }));
-    }
-    setAdding((p) => ({ ...p, [category]: false }));
-  }
-
-  async function remove(id: string, category: string) {
-    await fetch(`/api/options/${id}`, { method: "DELETE" });
-    setOptions((p) => ({ ...p, [category]: (p[category] ?? []).filter((o) => o.id !== id) }));
-  }
-
-  function startEdit(opt: Option) {
-    setEditingId(opt.id);
-    setEditingValue(opt.value);
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setEditingValue("");
-  }
-
-  async function saveEdit(category: string) {
-    if (!editingId || !editingValue.trim()) return;
-    setSaving(true);
-    const res = await fetch(`/api/options/${editingId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value: editingValue.trim() }),
-    });
-    if (res.ok) {
-      const updated: Option = await res.json();
-      setOptions((p) => ({
-        ...p,
-        [category]: (p[category] ?? [])
-          .map((o) => (o.id === updated.id ? updated : o))
-          .sort((a, b) => a.value.localeCompare(b.value)),
-      }));
-      setEditingId(null);
-      setEditingValue("");
-    }
-    setSaving(false);
+    setRestoring(false);
   }
 
   return (
     <AppShell>
-      <div className="pt-2 mb-6">
-        <h1 className="text-xl font-bold text-stone-100">Control Panel</h1>
-        <p className="text-stone-500 text-xs mt-1">Manage dropdown options used across the app</p>
-      </div>
-
-      <a
-        href="/api/export"
-        download
-        className="flex items-center gap-2 w-full bg-stone-900 border border-stone-800 hover:border-stone-700 rounded-xl px-4 py-3 text-sm text-stone-300 font-medium transition-colors mb-5"
-      >
-        <span className="text-amber-500">↓</span>
-        Export all data (JSON)
-      </a>
-
-      {loading ? (
-        <p className="text-stone-500 text-sm text-center py-10">Loading...</p>
-      ) : (
-        <div className="space-y-5">
-          {CATEGORIES.map(({ key, label, hint }) => {
-            const isMiscVar = key === "miscVar";
-            return (
-              <div key={key} className="bg-stone-900 border border-stone-800 rounded-xl p-4">
-                <p className="text-stone-300 font-semibold text-sm mb-3">{label}</p>
-                <div className="flex flex-wrap gap-1.5 mb-3 min-h-[24px]">
-                  {isMiscVar && LOCKED_MISC_VARS.map((val) => (
-                    <span key={val} className="flex items-center gap-1 bg-stone-700/60 text-stone-400 text-xs px-2.5 py-1 rounded-full border border-stone-700">
-                      {val}
-                      <span className="text-stone-600 text-xs ml-0.5">lock</span>
-                    </span>
-                  ))}
-                  {(options[key] ?? []).length === 0 && !isMiscVar && (
-                    <p className="text-stone-600 text-xs italic">No options — add below</p>
-                  )}
-                  {(options[key] ?? []).length === 0 && isMiscVar && (
-                    <p className="text-stone-600 text-xs italic">No custom options yet — add below</p>
-                  )}
-                  {(options[key] ?? []).map((opt) =>
-                    editingId === opt.id ? (
-                      <span key={opt.id} className="flex items-center gap-1">
-                        <input
-                          autoFocus
-                          value={editingValue}
-                          onChange={(e) => setEditingValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") saveEdit(key);
-                            if (e.key === "Escape") cancelEdit();
-                          }}
-                          className="bg-stone-800 border border-amber-600 rounded-md px-2 py-0.5 text-stone-100 text-xs w-28 focus:outline-none"
-                        />
-                        <button
-                          onClick={() => saveEdit(key)}
-                          disabled={saving || !editingValue.trim()}
-                          className="text-amber-500 hover:text-amber-400 disabled:opacity-40 text-xs font-semibold"
-                        >
-                          Save
-                        </button>
-                        <button onClick={cancelEdit} className="text-stone-600 hover:text-stone-400 text-xs">
-                          Cancel
-                        </button>
-                      </span>
-                    ) : (
-                      <span key={opt.id} className="flex items-center gap-1 bg-stone-800 text-stone-300 text-xs px-2.5 py-1 rounded-full group">
-                        <button
-                          onClick={() => startEdit(opt)}
-                          className="hover:text-amber-400 transition-colors text-left"
-                          aria-label={`Edit ${opt.value}`}
-                        >
-                          {opt.value}
-                        </button>
-                        <button
-                          onClick={() => remove(opt.id, key)}
-                          className="text-stone-600 hover:text-red-400 ml-0.5 leading-none text-base"
-                          aria-label={`Remove ${opt.value}`}
-                        >×</button>
-                      </span>
-                    )
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={inputs[key] ?? ""}
-                    onChange={(e) => setInputs((p) => ({ ...p, [key]: e.target.value }))}
-                    onKeyDown={(e) => e.key === "Enter" && add(key)}
-                    placeholder={hint}
-                    className="input-field flex-1 text-xs"
-                  />
-                  <button
-                    onClick={() => add(key)}
-                    disabled={adding[key] || !inputs[key]?.trim()}
-                    className="px-3 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold rounded-lg transition-colors shrink-0"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+      <PageHeader title="Control panel" sub="Backup and the lists used in forms" />
+      <div className="space-y-4 mt-5">
+        <div className="at-card p-5">
+          <p className="at-eyebrow mb-3">Backup</p>
+          <p className="text-[13.5px] text-ink-2 mb-4">Save everything to a file. Restoring adds back anything missing and leaves the rest alone.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <a href="/api/export" download className="at-btn-sm primary text-center">Download</a>
+            <button onClick={() => file.current?.click()} disabled={restoring} className="at-btn-sm">{restoring ? "Restoring…" : "Restore"}</button>
+          </div>
+          <input ref={file} type="file" accept="application/json,.json" onChange={restore} className="hidden" aria-label="Backup file" />
+          {restored && <p role="status" className="text-[13.5px] text-good mt-3">{restored}</p>}
         </div>
-      )}
+
+        <ErrorNote>{error}</ErrorNote>
+
+        {CATEGORIES.map(({ key, label, hint }) => (
+          <div key={key} className="at-card p-5">
+            <p className="at-eyebrow mb-3">{label}</p>
+            <div className="flex flex-wrap gap-2 mb-4">
+              {key === "miscVar" && <span className="at-chip opacity-60">used lid · built in</span>}
+              {options.filter((o) => o.category === key).map((o) => editing?.id === o.id ? (
+                <form key={o.id} onSubmit={(e) => { e.preventDefault(); rename(); }} className="flex gap-2 w-full">
+                  <input autoFocus aria-label={`Rename ${o.value}`} value={editing.value} onChange={(e) => setEditing({ ...editing, value: e.target.value })} className="at-input" />
+                  <button type="submit" className="at-btn-sm primary">Save</button>
+                  <button type="button" onClick={() => setEditing(null)} className="at-btn-sm">Cancel</button>
+                </form>
+              ) : (
+                <span key={o.id} className="at-chip !py-0 !pr-1 inline-flex items-center">
+                  <button onClick={() => setEditing(o)} aria-label={`Rename ${o.value}`} className="py-[7px]">{o.value}</button>
+                  <button onClick={() => remove(o.id)} aria-label={`Remove ${o.value}`} className="px-2 py-[7px] text-ink-3">×</button>
+                </span>
+              ))}
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); add(key); }} className="flex gap-2">
+              <input aria-label={`Add to ${label}`} placeholder={hint} value={inputs[key] ?? ""} onChange={(e) => setInputs((p) => ({ ...p, [key]: e.target.value }))} className="at-input" />
+              <button type="submit" disabled={!inputs[key]?.trim()} className="at-btn-sm">Add</button>
+            </form>
+          </div>
+        ))}
+      </div>
     </AppShell>
   );
 }

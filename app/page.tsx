@@ -3,6 +3,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatDistanceToNow } from "date-fns";
 import { getForecast } from "@/lib/forecast-data";
+import { APP_TZ } from "@/lib/dates";
+import { SLIM_BEAN } from "@/lib/brews";
+import { formatScore, scoreColor } from "@/lib/format";
 import { DAY_MS, type Forecast } from "@/lib/forecast";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +15,7 @@ async function getRecentBrews() {
     return await prisma.brew.findMany({
       take: 5,
       orderBy: { brewedAt: "desc" },
-      include: { bean: { include: { producer: true } }, grindProfile: true, tastingNote: true },
+      include: { bean: SLIM_BEAN, grindProfile: true, tastingNote: true },
     });
   } catch {
     return [];
@@ -64,19 +67,6 @@ function RunwayCard({ f }: { f: Forecast }) {
   );
 }
 
-function formatScore(n: number): string {
-  if (Number.isInteger(n)) return String(n);
-  const oneDp = Math.round(n * 10) / 10;
-  if (Math.abs(oneDp - n) < 1e-9) return oneDp.toFixed(1);
-  return n.toFixed(2);
-}
-
-function scoreColor(score: number): string {
-  if (score >= 8) return "var(--accent-bright)";
-  if (score >= 7) return "var(--text-1)";
-  return "var(--text-2)";
-}
-
 function CupMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -105,11 +95,7 @@ function QAIcon({ d }: { d: string }) {
 
 const QA_ICONS: Record<string, string> = {
   producers: "M4 20V8l8-4 8 4v12M9 20v-6h6v6",
-  beans: "M7 4c5 0 10 3 10 9s-5 7-10 7-4-5-4-8 0-8 4-8ZM9 6c2 2 2 10-2 12",
-  water: "M5 13c2-2 4-2 6 0s4 2 6 0M5 17c2-2 4-2 6 0s4 2 6 0M5 9c2-2 4-2 6 0s4 2 6 0",
-  filter: "M4 5h16l-6 8v6l-4-2v-4Z",
   grind: "M12 4v3M12 17v3M4 12h3M17 12h3M6.5 6.5l2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2",
-  recipe: "M5 4h10l4 4v12H5zM9 9h6M9 13h6M9 17h4",
   stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   compare: "M7 7h12l-3-3M17 17H5l3 3",
   control: "M4 7h16M4 12h10M4 17h16M16 10v4",
@@ -121,13 +107,9 @@ export default async function DashboardPage() {
   const unratedCount = recentBrews.filter((b) => !b.tastingNote).length;
 
   const quickAccess = [
-    { href: "/producers", label: "Producers", icon: "producers" },
-    { href: "/beans", label: "Beans", icon: "beans" },
     { href: "/beans/schedule", label: "Schedule", icon: "schedule" },
-    { href: "/profiles/water", label: "Water", icon: "water" },
-    { href: "/profiles/filter", label: "Filters", icon: "filter" },
-    { href: "/profiles/grind", label: "Grind", icon: "grind" },
-    { href: "/profiles/aiden", label: "Aiden", icon: "recipe" },
+    { href: "/profiles/grind", label: "Gear", icon: "grind" },
+    { href: "/producers", label: "Producers", icon: "producers" },
     { href: "/stats", label: "Statistics", icon: "stats" },
     { href: "/compare", label: "Compare", icon: "compare" },
     { href: "/admin", label: "Control Panel", icon: "control" },
@@ -160,7 +142,7 @@ export default async function DashboardPage() {
         >
           <p className="text-sm font-medium" style={{ color: "var(--accent-bright)" }}>
             You have {unratedCount} unrated brew{unratedCount > 1 ? "s" : ""}.{" "}
-            <Link href="/brews" className="underline">Rate now →</Link>
+            <Link href={`/brew/${recentBrews.find((b) => !b.tastingNote)!.id}/taste`} className="underline">Rate now →</Link>
           </p>
         </div>
       )}
@@ -288,7 +270,7 @@ export default async function DashboardPage() {
             {process.env.NEXT_PUBLIC_COMMIT_SHA}
             {" · "}
             {process.env.NEXT_PUBLIC_BUILD_TIME
-              ? new Date(process.env.NEXT_PUBLIC_BUILD_TIME).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+              ? new Date(process.env.NEXT_PUBLIC_BUILD_TIME).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: APP_TZ })
               : "—"}
           </p>
         </details>

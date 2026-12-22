@@ -8,13 +8,13 @@ import { authConfig } from "@/lib/auth.config";
 const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
-  const isLoggedIn = !!req.auth;
-  const isAuthRoute = req.nextUrl.pathname.startsWith("/login");
-  const isApiAuth = req.nextUrl.pathname.startsWith("/api/auth") ||
-    req.nextUrl.pathname === "/api/health";
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/auth") || pathname === "/api/health") return NextResponse.next();
 
-  if (isApiAuth) return NextResponse.next();
-  if (!isLoggedIn && !isAuthRoute) {
+  // Check for the user, not just the object: a misconfigured session can be truthy.
+  if (!req.auth?.user && !pathname.startsWith("/login")) {
+    // A redirect here would make an expired session look like a successful save.
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Signed out" }, { status: 401 });
     return NextResponse.redirect(new URL("/login", req.nextUrl));
   }
   return NextResponse.next();

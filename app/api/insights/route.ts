@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { SLIM_BEAN } from "@/lib/brews";
 import { generateInsights } from "@/lib/claude";
 
 export async function POST() {
@@ -8,7 +9,7 @@ export async function POST() {
       take: 60,
       orderBy: { brewedAt: "desc" },
       include: {
-        bean: { include: { producer: true } },
+        bean: SLIM_BEAN,
         waterProfile: true,
         grindProfile: true,
         aidenProfile: true,
@@ -18,7 +19,7 @@ export async function POST() {
     prisma.outsideCup.findMany({
       take: 30,
       orderBy: { visitedAt: "desc" },
-      include: { bean: { include: { producer: true } } },
+      include: { bean: SLIM_BEAN },
     }),
   ]);
 
@@ -39,6 +40,7 @@ export async function POST() {
       tasting: b.tastingNote
         ? {
             overall: b.tastingNote.overallScore,
+            brewAgain: b.tastingNote.wouldBrewAgain,
             fruit: b.tastingNote.fruit,
             strength: b.tastingNote.strength,
             chocolate: b.tastingNote.chocolate,
@@ -74,6 +76,6 @@ export async function POST() {
     return NextResponse.json({ insights });
   } catch (err) {
     console.error("Insights generation failed:", err);
-    return NextResponse.json({ insights: "Unable to generate insights right now. Please try again." });
+    return NextResponse.json({ error: "Couldn't analyze your brews right now. Try again in a minute." }, { status: 502 });
   }
 }

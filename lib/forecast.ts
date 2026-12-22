@@ -4,6 +4,7 @@
 // Dates are handled as UTC day numbers (days since epoch), matching how the
 // app stores date-only fields (new Date("yyyy-mm-dd") → UTC midnight).
 
+import { momentDayNumber } from "@/lib/dates";
 import { freshnessWindow, phaseAt, type FreshnessPhase, type FreshnessWindow } from "./freshness";
 
 export const DAY_MS = 86_400_000;
@@ -107,10 +108,10 @@ export function buildForecast(
   recentBrews: { brewedAt: Date; grams: number }[],
   now: Date = new Date(),
 ): Forecast {
-  const today = toDay(now);
+  const today = momentDayNumber(now);
 
   const recentGrams = recentBrews
-    .filter((b) => toDay(b.brewedAt) > today - RATE_WINDOW_DAYS)
+    .filter((b) => momentDayNumber(b.brewedAt) > today - RATE_WINDOW_DAYS)
     .reduce((s, b) => s + b.grams, 0);
   const rateIsDefault = recentGrams === 0;
   const dailyGrams = rateIsDefault ? DEFAULT_DAILY_G : recentGrams / RATE_WINDOW_DAYS;

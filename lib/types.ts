@@ -1,11 +1,9 @@
-// Shared slim types used across brew-related pages.
-// These reflect the DB shape but only include fields that are actually fetched.
+// Slim shapes shared by the brew form and gear screens.
 
-export type WaterProfile = { id: string; brand: string; additives?: string | null };
-export type FilterProfile = { id: string; name: string };
-export type Producer = { id: string; name: string };
-export type GrindProfile = { id: string; name: string; setting: number };
-export type Pour = { sequence: number; tempF: number; pauseS: number };
+export type WaterProfile = { id: string; brand: string; additives?: string | null; notes?: string | null };
+export type FilterProfile = { id: string; name: string; notes?: string | null };
+export type GrindProfile = { id: string; name: string; grinder?: string; setting: number; notes?: string | null };
+export type Pour = { sequence: number; tempF: number; pauseS?: number };
 export type AidenProfile = {
   id: string;
   name: string;
@@ -15,7 +13,9 @@ export type AidenProfile = {
   bloomTimeS: number;
   bloomWaterG: number;
   pours: Pour[];
+  notes?: string | null;
 };
+export type Producer = { id: string; name: string };
 export type Bean = {
   id: string;
   producer: Producer;
@@ -24,24 +24,43 @@ export type Bean = {
   region?: string | null;
   process?: string | null;
 };
-export type BeanBag = {
+export type BagStatus = "PLANNED" | "ORDERED" | "IN_HAND";
+export type Bag = {
   id: string;
   beanId: string;
-  roastedOn?: string | null;
-  openedOn?: string | null;
-  exhaustedOn?: string | null;
-  weightG?: number | null;
-  notes?: string | null;
-  brews?: { id: string }[];
+  status: BagStatus;
+  roastedOn: string | null;
+  openedOn: string | null;
+  exhaustedOn: string | null;
+  weightG: number | null;
+  nextIndex: number;
 };
-export type SourceBrew = {
+
+export type BrewFormOptions = {
+  waters: WaterProfile[];
+  filters: FilterProfile[];
+  beans: Bean[];
+  bags: Bag[];
+  grinds: GrindProfile[];
+  aidens: AidenProfile[];
+  producers: Producer[];
+  roastLevels: string[];
+  processes: string[];
+  miscVars: string[];
+};
+
+/** What the brew form edits. Text inputs stay strings until saved. */
+export type BrewFormValues = {
+  beanId: string | null;
+  beanBagId: string | null;
+  bagBrewIndex: string;
+  waterProfileId: string | null;
+  filterProfileId: string | null;
+  grindProfileId: string | null;
+  aidenProfileId: string | null;
+  actualCoffeeG: string;
+  roastedOn: string;
+  openedOn: string;
   brewedAt: string;
-  roastedOn?: string | null;
-  openedOn?: string | null;
-  beanBagId?: string | null;
-  bean: Bean;
-  waterProfile?: WaterProfile | null;
-  filterProfile?: FilterProfile | null;
-  grindProfile: GrindProfile;
-  aidenProfile: AidenProfile;
+  miscVars: string[];
 };

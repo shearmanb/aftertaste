@@ -36,6 +36,31 @@ export type Bag = {
   nextIndex: number;
 };
 
+/** How a bean was brewed before. */
+export type Setup = {
+  grindProfileId: string;
+  aidenProfileId: string;
+  waterProfileId: string | null;
+  filterProfileId: string | null;
+  coffeeG: number;
+  score: number | null;
+  label: string;
+};
+export type BeanHistory = {
+  last: Setup;
+  best: Setup | null;
+  /** "Change next time" from the latest rating, and the grind it was written about. */
+  change: { text: string; grind: number } | null;
+};
+/** A bag on Home. No `body` means it has never been brewed, so there's nothing to repeat. */
+export type QuickBrew = {
+  beanId: string;
+  title: string;
+  setup: string;
+  change: string | null;
+  body: Record<string, string | number | null> | null;
+};
+
 export type BrewFormOptions = {
   waters: WaterProfile[];
   filters: FilterProfile[];
@@ -47,6 +72,7 @@ export type BrewFormOptions = {
   roastLevels: string[];
   processes: string[];
   miscVars: string[];
+  histories: Record<string, BeanHistory>;
 };
 
 /** What the brew form edits. Text inputs stay strings until saved. */

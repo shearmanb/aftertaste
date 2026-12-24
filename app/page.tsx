@@ -1,10 +1,11 @@
 import AppShell from "@/components/AppShell";
+import QuickLog from "@/components/brew/QuickLog";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatDistanceToNow } from "date-fns";
 import { getForecast } from "@/lib/forecast-data";
 import { APP_TZ } from "@/lib/dates";
-import { SLIM_BEAN } from "@/lib/brews";
+import { getQuickBrews, SLIM_BEAN } from "@/lib/brews";
 import { formatScore, scoreColor } from "@/lib/format";
 import { DAY_MS, type Forecast } from "@/lib/forecast";
 
@@ -19,6 +20,19 @@ async function getRecentBrews() {
     });
   } catch {
     return [];
+  }
+}
+
+async function getUnrated() {
+  try {
+    const where = { tastingNote: null };
+    const [count, latest] = await Promise.all([
+      prisma.brew.count({ where }),
+      prisma.brew.findFirst({ where, orderBy: { brewedAt: "desc" }, select: { id: true } }),
+    ]);
+    return { count, latestId: latest?.id };
+  } catch {
+    return { count: 0, latestId: undefined };
   }
 }
 
@@ -103,8 +117,9 @@ const QA_ICONS: Record<string, string> = {
 };
 
 export default async function DashboardPage() {
-  const [recentBrews, forecast] = await Promise.all([getRecentBrews(), getForecastSafe()]);
-  const unratedCount = recentBrews.filter((b) => !b.tastingNote).length;
+  const [recentBrews, forecast, unrated, quickBrews] = await Promise.all([
+    getRecentBrews(), getForecastSafe(), getUnrated(), getQuickBrews().catch(() => []),
+  ]);
 
   const quickAccess = [
     { href: "/beans/schedule", label: "Schedule", icon: "schedule" },
@@ -132,7 +147,7 @@ export default async function DashboardPage() {
         </Link>
       </header>
 
-      {unratedCount > 0 && (
+      {unrated.latestId && (
         <div
           className="mt-4 rounded-[14px] px-4 py-3"
           style={{
@@ -141,11 +156,19 @@ export default async function DashboardPage() {
           }}
         >
           <p className="text-sm font-medium" style={{ color: "var(--accent-bright)" }}>
-            You have {unratedCount} unrated brew{unratedCount > 1 ? "s" : ""}.{" "}
-            <Link href={`/brew/${recentBrews.find((b) => !b.tastingNote)!.id}/taste`} className="underline">Rate now →</Link>
+            You have {unrated.count} unrated brew{unrated.count > 1 ? "s" : ""}.{" "}
+            <Link href={`/brew/${unrated.latestId}/taste`} className="underline">Rate now →</Link>
           </p>
         </div>
       )}
+
+      <section>
+        <div className="flex items-baseline justify-between mt-5 mx-[2px] mb-[13px]">
+          <span className="at-eyebrow">{quickBrews.length > 0 ? "Brew now" : "Log"}</span>
+          <Link href="/outside-cup/new" className="at-link">+ Café cup</Link>
+        </div>
+        <QuickLog brews={quickBrews} />
+      </section>
 
       {forecast && <RunwayCard f={forecast} />}
 

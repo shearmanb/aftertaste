@@ -104,7 +104,7 @@ export default async function BeanDetailPage({ params }: { params: Promise<{ id:
           <p className="at-eyebrow">
             All Brews <span className="text-ink-3 font-normal normal-case">({bean.brews.length})</span>
           </p>
-          <Link href="/brew/new" className="text-accent-bright text-xs hover:text-accent-bright">+ New brew</Link>
+          <Link href={`/brew/new?bean=${id}`} className="text-accent-bright text-xs hover:text-accent-bright">+ New brew</Link>
         </div>
 
         {bean.brews.length === 0 ? (

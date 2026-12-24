@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import RatingSlider from "@/components/RatingSlider";
+import { ScoreTaps } from "@/components/Taps";
 import { Chip, ErrorNote, Field } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { fromDateTimeInput } from "@/lib/dates";
+import type { Place } from "@/lib/suggest";
 
 export type CupValues = {
   location: string;
@@ -18,9 +19,10 @@ export type CupValues = {
 };
 
 /** Logs a café cup, or edits one when `cupId` is given. */
-export default function CupForm({ initial, methods, beans, cupId }: {
+export default function CupForm({ initial, methods, places, beans, cupId }: {
   initial: CupValues;
   methods: string[];
+  places: Place[];
   beans: { id: string; label: string }[];
   cupId?: string;
 }) {
@@ -57,6 +59,14 @@ export default function CupForm({ initial, methods, beans, cupId }: {
   return (
     <form onSubmit={save} className="space-y-4 mt-5">
       <div className="at-card p-5 space-y-4">
+        {!cupId && places.length > 0 && (
+          <div>
+            <span className="at-field-label">Been before</span>
+            <div className="flex flex-wrap gap-2">
+              {places.map((p) => <Chip key={p.location} on={v.location === p.location} onClick={() => set(p)}>{p.location}</Chip>)}
+            </div>
+          </div>
+        )}
         <Field label="Café or shop">
           <input value={v.location} onChange={(e) => set({ location: e.target.value })} className="at-input" />
         </Field>
@@ -84,7 +94,7 @@ export default function CupForm({ initial, methods, beans, cupId }: {
       </div>
 
       <div className="at-card p-5 space-y-5">
-        <RatingSlider label="Score" value={v.overallScore} onChange={(overallScore) => set({ overallScore })} min={1} max={10} start={7} low="Drain it" high="Perfect" />
+        <ScoreTaps value={v.overallScore} onChange={(overallScore) => set({ overallScore })} />
         <Field label="Notes" hint="optional">
           <textarea rows={3} value={v.notes} onChange={(e) => set({ notes: e.target.value })} className="at-input" />
         </Field>

@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import type { BrewCreate, BrewPatch, Tasting } from "@/lib/schemas";
-import type { BrewFormOptions, BrewFormValues, Pour } from "@/lib/types";
+import type { BeanHistory, BrewFormOptions, BrewFormValues, Pour, QuickBrew } from "@/lib/types";
 import { toDateInput, toDateTimeInput } from "@/lib/dates";
-import { pickBag } from "@/lib/brew-form";
+import { pickBag, setupValues } from "@/lib/brew-form";
+import { formatScore } from "@/lib/format";
+import { beanHistories } from "@/lib/suggest";
 
 // Every brew read and write goes through this file.
 
@@ -57,8 +59,55 @@ export async function getOptionValues(category: string) {
   return rows.map((r) => r.value);
 }
 
+async function getHistories(beanIds?: string[]): Promise<Record<string, BeanHistory>> {
+  return beanHistories(await prisma.brew.findMany({
+    where: beanIds && { beanId: { in: beanIds } },
+    select: {
+      beanId: true, brewedAt: true, grindProfileId: true, aidenProfileId: true, waterProfileId: true, filterProfileId: true, actualCoffeeG: true,
+      grindProfile: { select: { setting: true } },
+      aidenProfile: { select: { name: true, coffeeG: true } },
+      tastingNote: { select: { overallScore: true, changesToMake: true } },
+    },
+  }));
+}
+
+/** Beans with a bag on the go, most recently used first, each ready to log in one tap. */
+export async function getQuickBrews(limit = 4): Promise<QuickBrew[]> {
+  const bags = await prisma.beanBag.findMany({
+    where: { status: "IN_HAND", exhaustedOn: null, OR: [{ openedOn: { not: null } }, { brews: { some: {} } }] },
+    select: {
+      id: true, beanId: true, openedOn: true,
+      bean: { select: { name: true, producer: { select: { name: true } } } },
+      brews: { select: { brewedAt: true }, orderBy: { brewedAt: "desc" }, take: 1 },
+    },
+  });
+  const lastUsed = (b: (typeof bags)[number]) => (b.brews[0]?.brewedAt ?? b.openedOn)?.getTime() ?? 0;
+  // One card per bean: with two bags open, the one used last.
+  const byBean = new Map<string, (typeof bags)[number]>();
+  for (const b of bags.sort((a, z) => lastUsed(z) - lastUsed(a))) if (!byBean.has(b.beanId)) byBean.set(b.beanId, b);
+  const picks = [...byBean.values()].slice(0, limit);
+  const histories = await getHistories(picks.map((b) => b.beanId));
+
+  return picks.map((b) => {
+    const h = histories[b.beanId];
+    const setup = h?.best ?? h?.last;
+    return {
+      beanId: b.beanId,
+      title: `${b.bean.producer.name} — ${b.bean.name}`,
+      setup: !setup ? "Not brewed yet" : `${setup.score != null ? `Best ${formatScore(setup.score)}` : "Last"} · ${setup.label}`,
+      change: h?.change ? `${h.change.text} (from grind ${h.change.grind})` : null,
+      body: setup ? {
+        beanId: b.beanId, beanBagId: b.id,
+        grindProfileId: setup.grindProfileId, aidenProfileId: setup.aidenProfileId,
+        waterProfileId: setup.waterProfileId, filterProfileId: setup.filterProfileId,
+        actualCoffeeG: setup.coffeeG,
+      } : null,
+    };
+  });
+}
+
 export async function getBrewFormOptions(): Promise<BrewFormOptions> {
-  const [waters, filters, beans, bags, grinds, aidens, producers, roastLevels, processes, miscVars] = await Promise.all([
+  const [waters, filters, beans, bags, grinds, aidens, producers, roastLevels, processes, miscVars, histories] = await Promise.all([
     prisma.waterProfile.findMany({ orderBy: { brand: "asc" } }),
     prisma.filterProfile.findMany({ orderBy: { name: "asc" } }),
     prisma.bean.findMany({
@@ -80,10 +129,11 @@ export async function getBrewFormOptions(): Promise<BrewFormOptions> {
     getOptionValues("roastLevel"),
     getOptionValues("process"),
     getOptionValues("miscVar"),
+    getHistories(),
   ]);
 
   return {
-    waters, filters, beans, grinds, producers, roastLevels, processes, miscVars,
+    waters, filters, beans, grinds, producers, roastLevels, processes, miscVars, histories,
     aidens: aidens.map((a) => ({ ...a, pours: (Array.isArray(a.pours) ? a.pours : []) as unknown as Pour[] })),
     bags: bags.map((b) => ({
       id: b.id,
@@ -98,8 +148,10 @@ export async function getBrewFormOptions(): Promise<BrewFormOptions> {
   };
 }
 
-/** Starting values for a new brew: copied from `fromId`, or from the latest brew. */
-export async function getNewBrewValues(fromId: string | undefined, options: BrewFormOptions): Promise<BrewFormValues> {
+/** Starting values for a new brew: copied from `fromId`, or the best setup for `forBean`, or the latest brew. */
+export async function getNewBrewValues(
+  { from: fromId, bean: forBean }: { from?: string; bean?: string }, options: BrewFormOptions,
+): Promise<BrewFormValues> {
   const source = fromId
     ? await prisma.brew.findUnique({ where: { id: fromId } })
     : await prisma.brew.findFirst({ orderBy: { brewedAt: "desc" } });
@@ -110,7 +162,7 @@ export async function getNewBrewValues(fromId: string | undefined, options: Brew
   const aidenProfileId = source?.aidenProfileId ?? only(options.aidens);
   const coffee = source?.actualCoffeeG ?? options.aidens.find((a) => a.id === aidenProfileId)?.coffeeG;
 
-  return {
+  const base: BrewFormValues = {
     beanId,
     beanBagId: bag?.id ?? null,
     bagBrewIndex: bag ? String(bag.nextIndex) : "",
@@ -124,6 +176,18 @@ export async function getNewBrewValues(fromId: string | undefined, options: Brew
     openedOn: !bag && !source?.beanBagId ? toDateInput(source?.openedOn) : "",
     brewedAt: toDateTimeInput(new Date()),
     miscVars: [],
+  };
+  if (fromId || !forBean || !options.beans.some((b) => b.id === forBean)) return base;
+
+  const history = options.histories[forBean];
+  const beanBag = pickBag(options.bags, forBean, source?.beanBagId ?? null);
+  return {
+    ...base,
+    ...(history && setupValues(history.best ?? history.last)),
+    beanId: forBean,
+    beanBagId: beanBag?.id ?? null,
+    bagBrewIndex: beanBag ? String(beanBag.nextIndex) : "",
+    ...(forBean !== beanId && { roastedOn: "", openedOn: "" }),
   };
 }
 

@@ -272,9 +272,6 @@ body {
   .at-press:active, .at-add-btn:active { transform: none; }
 }
 
-.at-range { width: 100%; height: 28px; accent-color: var(--accent); }
-.at-range.unset { opacity: 0.35; }
-
 select.at-input { color-scheme: dark; }
 input[type="date"].at-input, input[type="datetime-local"].at-input { color-scheme: dark; min-width: 0; }
 

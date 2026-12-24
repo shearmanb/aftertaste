@@ -8,9 +8,11 @@ import GearForm from "@/components/gear/GearForm";
 import OdeDial from "@/components/OdeDial";
 import { Chip, ErrorNote, Field } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { pickBag, toBrewPayload } from "@/lib/brew-form";
+import { pickBag, setupValues, toBrewPayload } from "@/lib/brew-form";
 import { dateOnlyShort } from "@/lib/dates";
-import type { AidenProfile, Bag, BrewFormOptions, BrewFormValues, FilterProfile, GrindProfile, WaterProfile } from "@/lib/types";
+import { formatScore } from "@/lib/format";
+import { sameSetup } from "@/lib/suggest";
+import type { AidenProfile, Bag, BrewFormOptions, BrewFormValues, FilterProfile, GrindProfile, Setup, WaterProfile } from "@/lib/types";
 import AddBagForm from "./AddBagForm";
 import AddBeanForm from "./AddBeanForm";
 
@@ -38,7 +40,7 @@ export default function BrewForm({ initial, options, brewId }: {
   const [error, setError] = useState("");
 
   const set = (patch: Partial<BrewFormValues>) => setV((prev) => ({ ...prev, ...patch }));
-  const add = <K extends keyof BrewFormOptions>(key: K, item: BrewFormOptions[K][number]) =>
+  const add = <K extends Exclude<keyof BrewFormOptions, "histories">>(key: K, item: BrewFormOptions[K][number]) =>
     setLists((prev) => ({ ...prev, [key]: [item, ...prev[key]] }));
   const show = (s: Section | null) => { setOpen(s); setAdding(false); };
 
@@ -58,7 +60,9 @@ export default function BrewForm({ initial, options, brewId }: {
   function selectBean(id: string) {
     if (id !== v.beanId) {
       selectBag(pickBag(lists.bags, id));
-      set({ beanId: id, roastedOn: "", openedOn: "" });
+      const h = lists.histories[id];
+      // An edit is fixing a record, so it shouldn't swap in another setup.
+      set({ beanId: id, roastedOn: "", openedOn: "", ...(!brewId && h && setupValues(h.best ?? h.last)) });
     }
     show(null);
   }
@@ -71,6 +75,15 @@ export default function BrewForm({ initial, options, brewId }: {
   const openBeanIds = new Set(lists.bags.filter((b) => !b.exhaustedOn).map((b) => b.beanId));
   const likely = lists.beans.filter((b) => openBeanIds.has(b.id) || b.id === v.beanId);
   const shownBeans = allBeans || likely.length === 0 ? lists.beans : likely;
+
+  const history = v.beanId ? lists.histories[v.beanId] : undefined;
+  const setups: { name: string; setup: Setup }[] = [];
+  if (history?.best) setups.push({ name: `Best · ${formatScore(history.best.score!)}`, setup: history.best });
+  if (history && !(history.best && sameSetup(history.best, history.last))) {
+    setups.push({ name: history.last.score != null ? `Last · ${formatScore(history.last.score)}` : "Last", setup: history.last });
+  }
+  const inUse = (s: Setup) =>
+    Object.entries(setupValues(s)).every(([k, val]) => v[k as keyof BrewFormValues] === val);
 
   async function save() {
     setSaving(true);
@@ -124,6 +137,25 @@ export default function BrewForm({ initial, options, brewId }: {
 
   return (
     <div className="space-y-4 mt-5">
+      {!brewId && bean && (
+        <div className="space-y-2.5">
+          {setups.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12.5px] text-ink-3 mr-1">Setup for this bean</span>
+              {setups.map(({ name, setup }) => <Chip key={name} on={inUse(setup)} onClick={() => set(setupValues(setup))}>{name}</Chip>)}
+            </div>
+          ) : (
+            <p className="text-[12.5px] text-ink-3">First brew of this bean, so this is the setup from your last one.</p>
+          )}
+          {history?.change && (
+            <p className="rounded-[14px] border border-accent-line bg-accent-soft px-4 py-3 text-[13.5px]">
+              <span className="font-semibold text-accent-bright">Change next time: </span>{history.change.text}
+              <span className="block font-mono-plex text-[11px] text-ink-3 mt-1">written about grind {history.change.grind}</span>
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="at-card overflow-hidden">
         {section("bean", "Bean", bean && `${bean.producer.name} — ${bean.name}`,
           bean && [bean.roastLevel, bean.process, bean.region].filter(Boolean).join(" · "),

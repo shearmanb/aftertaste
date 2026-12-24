@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import RatingSlider from "@/components/RatingSlider";
+import { ScaleTaps, ScoreTaps, StrengthTaps } from "@/components/Taps";
 import { Chip, ErrorNote, Field } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { formatScore, formatStrength } from "@/lib/format";
+import { hasPhrase, togglePhrase } from "@/lib/suggest";
 import type { Tasting } from "@/lib/schemas";
 
 type Note = Omit<Tasting, "brewIssues" | "miscVars"> & { flavorTags: string[] };
@@ -23,10 +23,11 @@ const NOTES = [
   { key: "initialThoughts", label: "First thoughts" },
   { key: "bestPart", label: "Best part" },
   { key: "worstPart", label: "Worst part" },
-  { key: "changesToMake", label: "Change next time" },
 ] as const;
 
-const START_SCORE = 7;
+const CHANGES = ["finer", "coarser", "hotter", "cooler", "more coffee", "less coffee"];
+/** Flavors shown before "Show all". */
+const FEW = 8;
 
 export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes, options }: {
   brewId: string;
@@ -53,12 +54,13 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
   const [issues, setIssues] = useState(brewIssues);
   const [misc, setMisc] = useState(miscVars);
   const [custom, setCustom] = useState("");
+  const [change, setChange] = useState(note?.changesToMake ?? "");
+  const [allFlavors, setAllFlavors] = useState(false);
   const [more, setMore] = useState(!!note);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const toggle = (list: string[], t: string) => (list.includes(t) ? list.filter((x) => x !== t) : [...list, t]);
-  const nudge = (by: number) => setScore((s) => (s == null ? START_SCORE : Math.min(10, Math.max(1, s + by))));
 
   // Bag notes cycle: untouched → tasted → missed → untouched.
   function cycle(t: string) {
@@ -86,7 +88,7 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
       initialThoughts: texts.initialThoughts.trim() || null,
       bestPart: texts.bestPart.trim() || null,
       worstPart: texts.worstPart.trim() || null,
-      changesToMake: texts.changesToMake.trim() || null,
+      changesToMake: change.trim() || null,
       brewIssues: issues, miscVars: misc,
     };
     try {
@@ -98,30 +100,14 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
     }
   }
 
-  const stepper = "w-[52px] h-[52px] rounded-[16px] border border-line-strong text-2xl text-accent-bright active:bg-accent-soft";
   const bonusChoices = [...new Set([...options.flavorTags, ...bonus])].filter((t) => !bagNotes.includes(t));
+  const shownFlavors = allFlavors ? bonusChoices : bonusChoices.filter((t, i) => i < FEW || bonus.includes(t));
 
   return (
     <div className="space-y-4 mt-5">
       <div className="at-card p-5 space-y-6">
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <button type="button" aria-label="Lower score" onClick={() => nudge(-0.25)} className={stepper}>−</button>
-            <p className="font-mono-plex">
-              <span className={`text-[46px] font-semibold leading-none ${score == null ? "text-ink-3" : "text-accent-bright"}`}>{score == null ? "–" : formatScore(score)}</span>
-              <span className="text-ink-3 text-sm"> /10</span>
-            </p>
-            <button type="button" aria-label="Raise score" onClick={() => nudge(0.25)} className={stepper}>+</button>
-          </div>
-          <input type="range" aria-label="Overall score" min={1} max={10} step={0.25} value={score ?? START_SCORE}
-            onChange={(e) => setScore(parseFloat(e.target.value))}
-            onClick={(e) => { if (score == null) setScore(parseFloat(e.currentTarget.value)); }}
-            className={`at-range ${score == null ? "unset" : ""}`} />
-          <div className="flex justify-between text-[11px] text-ink-3"><span>Drain it</span><span>Perfect</span></div>
-        </div>
-
-        <RatingSlider label="Strength" value={strength} onChange={setStrength} min={-10} max={10} step={1} start={0}
-          low="Too weak" mid="Perfect" high="Too strong" format={formatStrength} />
+        <ScoreTaps value={score} onChange={setScore} />
+        <StrengthTaps value={strength} onChange={setStrength} />
 
         <div className="flex items-center justify-between">
           <span className="text-[13.5px] font-semibold text-ink-2">Brew again?</span>
@@ -129,6 +115,14 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
             <Chip on={again === true} onClick={() => setAgain(again === true ? null : true)}>Yes</Chip>
             <Chip on={again === false} onClick={() => setAgain(again === false ? null : false)}>No</Chip>
           </div>
+        </div>
+
+        <div>
+          <p className="text-[13.5px] font-semibold text-ink-2 mb-2">Change next time</p>
+          <div className="flex flex-wrap gap-2">
+            {CHANGES.map((c) => <Chip key={c} on={hasPhrase(change, c)} onClick={() => setChange(togglePhrase(change, c))}>{c}</Chip>)}
+          </div>
+          <input value={change} onChange={(e) => setChange(e.target.value)} aria-label="Change next time" placeholder="Or type your own" className="at-input mt-2.5" />
         </div>
       </div>
 
@@ -138,14 +132,6 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
 
       {more && (
         <>
-          <div className="at-card p-5 space-y-5">
-            <p className="at-eyebrow">Flavor</p>
-            {DIMENSIONS.map((d) => (
-              <RatingSlider key={d.key} label={d.label} low={d.low} high={d.high} value={dims[d.key]}
-                onChange={(val) => setDims((p) => ({ ...p, [d.key]: val }))} />
-            ))}
-          </div>
-
           <div className="at-card p-5 space-y-5">
             {bagNotes.length > 0 && (
               <div>
@@ -164,14 +150,25 @@ export default function TasteForm({ brewId, note, brewIssues, miscVars, bagNotes
             <div>
               <p className="at-eyebrow mb-3">{bagNotes.length ? "Also tasted" : "Tasted"}</p>
               <div className="flex flex-wrap gap-2">
-                {bonusChoices.map((t) => <Chip key={t} on={bonus.includes(t)} onClick={() => setBonus(toggle(bonus, t))}>{t}</Chip>)}
+                {shownFlavors.map((t) => <Chip key={t} on={bonus.includes(t)} onClick={() => setBonus(toggle(bonus, t))}>{t}</Chip>)}
               </div>
+              {shownFlavors.length < bonusChoices.length && (
+                <button type="button" onClick={() => setAllFlavors(true)} className="at-link pt-3">Show all {bonusChoices.length} flavors</button>
+              )}
               <div className="flex gap-2 mt-3">
                 <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addCustom(); }}
                   aria-label="Add your own flavor" placeholder="Add your own" className="at-input" />
                 <button type="button" onClick={addCustom} className="at-btn-sm">Add</button>
               </div>
             </div>
+          </div>
+
+          <div className="at-card p-5 space-y-5">
+            <p className="at-eyebrow">Flavor</p>
+            {DIMENSIONS.map((d) => (
+              <ScaleTaps key={d.key} label={d.label} low={d.low} high={d.high} value={dims[d.key]}
+                onChange={(val) => setDims((p) => ({ ...p, [d.key]: val }))} />
+            ))}
           </div>
 
           <div className="at-card p-5 space-y-5">

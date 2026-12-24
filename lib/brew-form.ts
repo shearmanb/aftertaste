@@ -1,4 +1,4 @@
-import type { Bag, BrewFormValues } from "@/lib/types";
+import type { Bag, BrewFormValues, Setup } from "@/lib/types";
 import { fromDateTimeInput } from "@/lib/dates";
 
 /** The bag to preselect for a bean: the preferred one if still open, else an open bag on hand. */
@@ -11,6 +11,15 @@ export function pickBag(bags: Bag[], beanId: string | null, preferredId: string 
     null
   );
 }
+
+/** The form fields a past setup fills in. */
+export const setupValues = (s: Setup) => ({
+  grindProfileId: s.grindProfileId,
+  aidenProfileId: s.aidenProfileId,
+  waterProfileId: s.waterProfileId,
+  filterProfileId: s.filterProfileId,
+  actualCoffeeG: String(s.coffeeG),
+});
 
 const num = (s: string) => (s.trim() === "" || Number.isNaN(Number(s)) ? null : Number(s));
 

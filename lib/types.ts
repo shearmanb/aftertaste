@@ -36,6 +36,33 @@ export type Bag = {
   nextIndex: number;
 };
 
+/** What a bag or bean was last brewed with. */
+export type Setup = {
+  grindProfileId: string;
+  grindSetting: number;
+  aidenProfileId: string;
+  waterProfileId: string | null;
+  filterProfileId: string | null;
+  actualCoffeeG: number | null;
+};
+export type LastResult = {
+  brewId: string;
+  score: number;
+  strength: number | null;
+  note: string | null;
+  grindSetting: number;
+  recipe: string;
+};
+export type BrewHistory = {
+  latest: Setup | null;
+  byBag: Record<string, Setup>;
+  byBean: Record<string, Setup>;
+  /** Latest rated brew per bean. */
+  rated: Record<string, LastResult>;
+  /** Bag ids, most recently brewed first. */
+  bagOrder: string[];
+};
+
 export type BrewFormOptions = {
   waters: WaterProfile[];
   filters: FilterProfile[];
@@ -47,6 +74,7 @@ export type BrewFormOptions = {
   roastLevels: string[];
   processes: string[];
   miscVars: string[];
+  history: BrewHistory;
 };
 
 /** What the brew form edits. Text inputs stay strings until saved. */
@@ -56,7 +84,9 @@ export type BrewFormValues = {
   bagBrewIndex: string;
   waterProfileId: string | null;
   filterProfileId: string | null;
+  /** The saved grind this started from, if any. The setting is what counts. */
   grindProfileId: string | null;
+  grindSetting: string;
   aidenProfileId: string | null;
   actualCoffeeG: string;
   roastedOn: string;

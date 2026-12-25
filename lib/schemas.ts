@@ -14,6 +14,8 @@ export const BrewPatchSchema = z.object({
   waterProfileId: id.nullable(),
   filterProfileId: id.nullable(),
   grindProfileId: id,
+  // Sent instead of grindProfileId when no saved grind has this setting yet.
+  grindSetting: z.number().min(1).max(11),
   aidenProfileId: id,
   actualCoffeeG: z.number().positive().nullable(),
   roastedOn: dateOnly.nullable(),
@@ -24,9 +26,8 @@ export const BrewPatchSchema = z.object({
 
 export const BrewCreateSchema = BrewPatchSchema.required({
   beanId: true,
-  grindProfileId: true,
   aidenProfileId: true,
-});
+}).refine((b) => b.grindProfileId != null || b.grindSetting != null);
 
 export const TastingSchema = z.object({
   overallScore: z.number().min(1).max(10),
@@ -46,8 +47,9 @@ export const TastingSchema = z.object({
   worstPart: text,
   changesToMake: text,
   // These two live on the brew, but are filled in on the rating screen.
-  brewIssues: tags,
-  miscVars: tags,
+  // Left out by the quick rating on Home, which then leaves them as they are.
+  brewIssues: tags.optional(),
+  miscVars: tags.optional(),
 });
 
 export const OutsideCupSchema = z.object({

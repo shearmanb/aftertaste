@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { formatDistanceToNow } from "date-fns";
 import { getForecast } from "@/lib/forecast-data";
 import { APP_TZ } from "@/lib/dates";
-import { SLIM_BEAN } from "@/lib/brews";
+import QuickRate from "@/components/QuickRate";
+import { getOpenBagCards, SLIM_BEAN } from "@/lib/brews";
 import { formatScore, scoreColor } from "@/lib/format";
 import { DAY_MS, type Forecast } from "@/lib/forecast";
 
@@ -103,8 +104,10 @@ const QA_ICONS: Record<string, string> = {
 };
 
 export default async function DashboardPage() {
-  const [recentBrews, forecast] = await Promise.all([getRecentBrews(), getForecastSafe()]);
-  const unratedCount = recentBrews.filter((b) => !b.tastingNote).length;
+  const [recentBrews, forecast, openBags] = await Promise.all([
+    getRecentBrews(), getForecastSafe(), getOpenBagCards().catch(() => []),
+  ]);
+  const unrated = recentBrews.filter((b) => !b.tastingNote);
 
   const quickAccess = [
     { href: "/beans/schedule", label: "Schedule", icon: "schedule" },
@@ -132,19 +135,30 @@ export default async function DashboardPage() {
         </Link>
       </header>
 
-      {unratedCount > 0 && (
-        <div
-          className="mt-4 rounded-[14px] px-4 py-3"
-          style={{
-            background: "var(--accent-soft)",
-            border: "1px solid var(--accent-line)",
-          }}
-        >
-          <p className="text-sm font-medium" style={{ color: "var(--accent-bright)" }}>
-            You have {unratedCount} unrated brew{unratedCount > 1 ? "s" : ""}.{" "}
-            <Link href={`/brew/${recentBrews.find((b) => !b.tastingNote)!.id}/taste`} className="underline">Rate now →</Link>
-          </p>
-        </div>
+      {openBags.length > 0 && (
+        <section className="mt-5">
+          {openBags.map((bag) => (
+            <Link key={bag.id} href={`/brew/new?bag=${bag.id}`} className="at-card at-press flex items-center justify-between gap-3 mb-[9px] px-[18px] py-[13px]">
+              <div className="min-w-0">
+                <p className="text-[15.5px] font-bold leading-tight truncate" style={{ letterSpacing: "-0.01em" }}>{bag.title}</p>
+                <p className="font-mono-plex text-[11.5px] text-ink-3 mt-1.5 leading-relaxed">
+                  {[bag.setup ?? "First brew from this bag", bag.daysOffRoast != null && `${bag.daysOffRoast}d off roast`].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <span className="at-chip active shrink-0">Brew</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {unrated.length > 0 && (
+        <QuickRate
+          key={unrated[0].id}
+          brewId={unrated[0].id}
+          title={`${unrated[0].bean.producer.name} — ${unrated[0].bean.name}`}
+          when={`grind ${unrated[0].grindProfile.setting} · ${formatDistanceToNow(new Date(unrated[0].brewedAt), { addSuffix: true })}`}
+          others={unrated.length - 1}
+        />
       )}
 
       {forecast && <RunwayCard f={forecast} />}

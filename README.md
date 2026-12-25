@@ -4,7 +4,8 @@ A personal coffee log: what you brewed, how you brewed it, and how it tasted. Bu
 
 ## What it does
 
-- **Log a brew** on one screen, filled in from your last one. Change only what's different.
+- **Log a brew** by tapping a bag on Home. Each bag loads its own last grind, dose and Aiden recipe; nudge what changed and log.
+- **Rate from Home** with a score, strength and "brew again?", or open the full form.
 - **Rate it** with a score, strength and "brew again?". Flavor, tags and notes are under *More detail*. Anything you don't touch is saved as blank, not as a middle score.
 - **Track bags** from buy list to finished, with a freshness schedule and an order-by date.
 - **Look back** with statistics, side-by-side compare, and AI insights.
@@ -29,7 +30,8 @@ Next.js, Prisma and Postgres, hosted on Railway. Every push to `main` deploys: R
 | `components/ui.tsx` | Shared headers, fields, chips, errors |
 | `components/brew/BrewForm.tsx` | The form for new, repeat and edited brews |
 | `components/gear/` | Grind, Aiden, water and filter screens |
-| `lib/brews.ts` | Every brew save on the server |
+| `lib/brews.ts` | Every brew save on the server, and each bag's remembered setup |
+| `lib/grind.ts` | How the grind buttons step through the Ode's clicks |
 | `lib/dates.ts` | All date formatting. Times are Eastern; bag dates have no time zone |
 | `lib/api.ts` | Every save from the browser. Throws when one fails |
 | `lib/backup.ts` | Backup and restore |

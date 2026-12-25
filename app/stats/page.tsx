@@ -260,7 +260,8 @@ export default async function StatsPage() {
   // Score by grind profile
   const byGrind: Record<string, number[]> = {};
   for (const b of rated) {
-    const k = `${b.grindProfile.name} (${b.grindProfile.setting})`;
+    const { name, setting } = b.grindProfile;
+    const k = name === String(setting) ? String(setting) : `${name} (${setting})`;
     (byGrind[k] ??= []).push(b.tastingNote!.overallScore);
   }
   const grindData = Object.entries(byGrind)

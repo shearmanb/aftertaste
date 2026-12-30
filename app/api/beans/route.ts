@@ -5,7 +5,10 @@ export async function GET() {
   try {
     const beans = await prisma.bean.findMany({
       orderBy: { createdAt: "asc" },
-      include: { producer: true },
+      include: {
+        producer: true,
+        bags: { select: { id: true, status: true, roastedOn: true, exhaustedOn: true } },
+      },
     });
     return NextResponse.json(beans.filter((b) => b.producer !== null));
   } catch (err) {

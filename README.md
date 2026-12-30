@@ -7,6 +7,7 @@ A personal coffee log: what you brewed, how you brewed it, and how it tasted. Bu
 - **Log a brew** by tapping a bag on Home. Each bag loads its own last grind, dose and Aiden recipe; nudge what changed and log.
 - **Rate from Home** with a score, strength and "brew again?", or open the full form.
 - **Rate it** with a score, strength and "brew again?". Flavor, tags and notes are under *More detail*. Anything you don't touch is saved as blank, not as a middle score.
+- **Add a bag** from Home, Beans or New Brew: pick the producer, then the bean, then enter the bag.
 - **Track bags** from buy list to finished, with a freshness schedule and an order-by date.
 - **Look back** with statistics, side-by-side compare, and AI insights.
 - **Back up** everything from the Control Panel. Restoring adds what's missing and never overwrites.

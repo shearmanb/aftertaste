@@ -240,7 +240,7 @@ export default function ScheduleView({ forecast, beans }: { forecast: Forecast; 
 
           {bagRows.length === 0 && forecast.planned.length === 0 && (
             <p className="text-[13px] py-6 text-center" style={{ color: "var(--text-3)" }}>
-              No open bags. Add a bag on a bean, or put one on your buy list below.
+              No open bags. <Link href="/bags/new" className="underline">Add a bag</Link>, or put one on your buy list below.
             </p>
           )}
 

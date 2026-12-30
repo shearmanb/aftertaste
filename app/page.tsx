@@ -148,7 +148,17 @@ export default async function DashboardPage() {
               <span className="at-chip active shrink-0">Brew</span>
             </Link>
           ))}
+          <Link href="/bags/new" className="at-link inline-block mt-1 mx-[2px]">+ New bag</Link>
         </section>
+      )}
+      {openBags.length === 0 && (
+        <Link href="/bags/new" className="at-card at-press flex items-center justify-between gap-3 mt-5 px-[18px] py-[14px]">
+          <div>
+            <p className="text-[15.5px] font-bold">No bags on hand</p>
+            <p className="font-mono-plex text-[11.5px] text-ink-3 mt-1">Add the bag you&apos;re about to open</p>
+          </div>
+          <span className="at-chip active shrink-0">+ Bag</span>
+        </Link>
       )}
 
       {unrated.length > 0 && (

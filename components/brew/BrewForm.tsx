@@ -199,9 +199,10 @@ export default function BrewForm({ initial, options, brewId }: {
               );
             })}
           </div>
-          {!more && (
-            <button type="button" onClick={() => { setMore(true); show("bean"); }} className="at-link mt-3">Other bean or bag</button>
-          )}
+          <div className="flex gap-5 mt-3">
+            <Link href="/bags/new" className="at-link">+ New bag</Link>
+            {!more && <button type="button" onClick={() => { setMore(true); show("bean"); }} className="at-link">Other bean or bag</button>}
+          </div>
         </div>
       )}
 

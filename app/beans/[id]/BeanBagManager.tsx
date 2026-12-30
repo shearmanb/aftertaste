@@ -175,16 +175,9 @@ export default function BeanBagManager({ beanId, initialBags }: { beanId: string
         <p className="at-eyebrow">
           Bags <span className="text-ink-3 font-normal normal-case">({bags.length})</span>
         </p>
-        <div className="flex gap-3">
-          <button onClick={addToBuyList} className="text-ink-2 hover:text-ink text-xs font-medium">
-            + Buy list
-          </button>
-          <button
-            onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}
-            className="text-accent-bright hover:text-accent-bright text-xs font-medium"
-          >
-            + Add bag
-          </button>
+        <div className="flex gap-2">
+          <button onClick={addToBuyList} className="at-chip">+ Buy list</button>
+          <button onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }} className="at-chip active">+ New bag</button>
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { dateOnlyShort } from "@/lib/dates";
 
 type Producer = { id: string; name: string };
 type Bean = {
@@ -18,6 +19,7 @@ type Bean = {
   imageUrl?: string | null;
   productUrl?: string | null;
   notes?: string | null;
+  bags?: { id: string; status: string; roastedOn: string | null; exhaustedOn: string | null }[];
 };
 
 function compressImage(file: File): Promise<string> {
@@ -187,6 +189,11 @@ export default function BeansPage() {
 
   const formVisible = showForm || editingId !== null;
 
+  // Producer, then bean, then that bean's bags.
+  const byProducer = Object.entries(
+    beans.reduce<Record<string, Bean[]>>((groups, b) => { (groups[b.producer.name] ??= []).push(b); return groups; }, {}),
+  ).sort(([a], [b]) => a.localeCompare(b));
+
   return (
     <AppShell>
       <header className="flex items-end justify-between pt-3 pb-1">
@@ -331,7 +338,12 @@ export default function BeansPage() {
         </div>
       ) : (
         <div className="mt-5">
-          {beans.map((bean) => (
+          {byProducer.map(([producer, theirBeans]) => (
+            <section key={producer} className="mb-6">
+              <p className="at-eyebrow mx-[2px] mb-[11px]">{producer}</p>
+              {theirBeans.map((bean) => {
+                const open = (bean.bags ?? []).filter((bag) => bag.status === "IN_HAND" && !bag.exhaustedOn);
+                return (
             <div
               key={bean.id}
               className="at-card mb-[11px] overflow-hidden"
@@ -345,11 +357,9 @@ export default function BeansPage() {
               <div className="px-4 py-3.5 flex items-center gap-3.5">
                 <BeanThumb name={bean.name} />
                 <button onClick={() => router.push(`/beans/${bean.id}`)} className="min-w-0 text-left flex-1">
-                  <p className="text-[15px] font-bold truncate" style={{ color: "var(--text-1)" }}>{bean.producer.name}</p>
+                  <p className="text-[15px] font-bold truncate" style={{ color: "var(--text-1)" }}>{bean.name}</p>
                   <p className="font-mono-plex text-[11px] mt-0.5 truncate" style={{ color: "var(--text-3)" }}>
-                    {bean.name}
-                    {bean.region && ` · ${bean.region}`}
-                    {` · ${bean.roastLevel}`}
+                    {[bean.region, bean.roastLevel].filter(Boolean).join(" · ")}
                   </p>
                 </button>
                 <div className="flex items-center gap-1 shrink-0" style={{ color: "var(--text-3)" }}>
@@ -383,7 +393,17 @@ export default function BeansPage() {
                   )}
                 </div>
               )}
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-line">
+                <p className="font-mono-plex text-[11.5px] truncate" style={{ color: open.length ? "var(--text-2)" : "var(--text-3)" }}>
+                  {open.length === 0 ? "No bag on hand"
+                    : `${open.length} ${open.length === 1 ? "bag" : "bags"} on hand${open[0].roastedOn ? ` · roasted ${dateOnlyShort(open[0].roastedOn)}` : ""}`}
+                </p>
+                <Link href={`/bags/new?bean=${bean.id}`} className="at-chip shrink-0">+ Bag</Link>
+              </div>
             </div>
+                );
+              })}
+            </section>
           ))}
         </div>
       )}
